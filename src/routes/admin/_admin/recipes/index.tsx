@@ -1,122 +1,71 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { ChefHat, Clock, Flame, Filter } from 'lucide-react'
-import { useRecipes } from '#/hooks/use-nutrition'
-import { SkeletonCards, EmptyState, ErrorState } from '#/components/ui-states'
-import { REGIONS } from '#/lib/regions'
+import { createFileRoute } from '@tanstack/react-router'
+import { Utensils } from 'lucide-react'
+import { useAgents, useGenerateRecipes, useRecipes } from '#/hooks/use-fieldops'
+import { regionOptions } from '#/components/fieldops/regions'
+import { RECIPE_TARGETS, RecipeCard } from '#/components/fieldops/RecipeCard'
+import { RecipeSendModal } from '#/components/fieldops/RecipeSendModal'
+import { Button, EmptyState, Field, Loading, Notice, PageHeader, Panel, errorMessage, inputClass, useCanWrite, useDebounced, useIsAdmin } from '#/components/fieldops/ui'
 
-export const Route = createFileRoute('/admin/_admin/recipes/')({
-  component: RouteComponent,
-})
+export const Route = createFileRoute('/admin/_admin/recipes/')({ component: RecipesPage })
 
-const CIBLE_OPTIONS = [
-  { value: '', label: 'All targets' },
-  { value: 'enfants_6_23m', label: 'Children 6-23 months' },
-  { value: 'enfants_2_5ans', label: 'Children 2-5 years' },
-  { value: 'femmes_enceintes', label: 'Pregnant women' },
-  { value: 'famille', label: 'Family' },
-]
+function RecipesPage() {
+  const canWrite = useCanWrite()
+  const admin = useIsAdmin()
+  const [region, setRegion] = useState('')
+  const [agent, setAgent] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [q, setQ] = useState('')
+  const dq = useDebounced(q)
+  const [gRegion, setGRegion] = useState('MDG-SOF')
+  const [gTarget, setGTarget] = useState('children_6_23m')
+  const [gCount, setGCount] = useState(2)
+  const [gAgent, setGAgent] = useState('')
+  const [sending, setSending] = useState<number | null>(null)
 
-function RouteComponent() {
-  const [regionId, setRegionId] = useState('')
-  const [cible, setCible] = useState('')
-
-  const recipes = useRecipes({
-    region_id: regionId || undefined,
-    cible: cible || undefined,
-    limit: 24,
-  })
+  const allAgents = useAgents({ active: true })
+  const regionAgents = useAgents({ region_id: gRegion, active: true })
+  const list = useRecipes({ region_id: region || undefined, agent_id: agent ? Number(agent) : undefined, date_from: from || undefined, date_to: to || undefined, q: dq || undefined })
+  const generate = useGenerateRecipes()
 
   return (
-    <div className="space-y-7 pb-10">
-      <div>
-        <h1 className="page-title">
-          Nutrition Recipes
-        </h1>
-        <p className="page-subtitle">
-          Locally adapted recipes, optimised for children under 5
-        </p>
-      </div>
+    <div className="space-y-6 pb-10">
+      <PageHeader
+        title="Nutrition Recipes"
+        subtitle="Recipes generated for each region, kept as a history. Send any recipe by SMS to the agents of its region."
+        actions={<a href="/admin/recipes/catalogue" className="hs-btn" data-variant="secondary" data-size="sm">Reference catalogue</a>}
+      />
 
-      {/* Filters */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <div className="flex items-center gap-2" style={{ color: 'var(--texte-gray)' }}>
-          <Filter size={14} />
-        </div>
-        <select
-          value={regionId}
-          onChange={(e) => setRegionId(e.target.value)}
-          className="text-sm px-3 py-2 rounded-xl border bg-transparent"
-          style={{ borderColor: 'var(--stroke-dark)', color: 'var(--texte-black)' }}
-        >
-          <option value="">All regions</option>
-          {REGIONS.map((r) => (
-            <option key={r.id} value={r.id}>{r.name}</option>
-          ))}
-        </select>
-        <select
-          value={cible}
-          onChange={(e) => setCible(e.target.value)}
-          className="text-sm px-3 py-2 rounded-xl border bg-transparent"
-          style={{ borderColor: 'var(--stroke-dark)', color: 'var(--texte-black)' }}
-        >
-          {CIBLE_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-      </div>
-
-      {recipes.isLoading && <SkeletonCards count={6} height={170} />}
-
-      {recipes.isError && <ErrorState onRetry={() => recipes.refetch()} />}
-
-      {recipes.data && recipes.data.length === 0 && (
-        <EmptyState
-          icon={<ChefHat size={22} />}
-          title="No recipes for these filters"
-          description="Try broadening the search: all regions or all targets."
-        />
+      {canWrite && (
+        <Panel title="Generate recipes" icon={<Utensils size={16} aria-hidden="true" />}>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+            <Field label="Region"><select className={inputClass} value={gRegion} onChange={(e) => { setGRegion(e.target.value); setGAgent('') }}>{regionOptions().map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+            <Field label="Target"><select className={inputClass} value={gTarget} onChange={(e) => setGTarget(e.target.value)}>{RECIPE_TARGETS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+            <Field label="Number of recipes"><select className={inputClass} value={gCount} onChange={(e) => setGCount(Number(e.target.value))}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></Field>
+            <Field label="For agent (optional)"><select className={inputClass} value={gAgent} onChange={(e) => setGAgent(e.target.value)}><option value="">Not assigned</option>{(regionAgents.data?.items ?? []).map((a) => <option key={a.id} value={a.id}>{a.full_name}</option>)}</select></Field>
+            <div className="flex items-end"><Button loading={generate.isPending} onClick={() => generate.mutate({ region_id: gRegion, target: gTarget, count: gCount, agent_id: gAgent ? Number(gAgent) : null })}>Generate</Button></div>
+          </div>
+          {generate.isError && <div className="mt-3"><Notice tone="danger">{errorMessage(generate.error)}</Notice></div>}
+          {generate.isSuccess && <div className="mt-3"><Notice tone="success">{generate.data.items.length} recipe(s) saved to the history below.</Notice></div>}
+        </Panel>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {recipes.data?.map((recipe) => (
-          <div
-            key={recipe.recette_id}
-            className="rounded-2xl border overflow-hidden flex flex-col"
-            style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-          >
-            <div className="p-5 flex-1">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="font-semibold text-sm" style={{ color: 'var(--texte-extra-black)' }}>{recipe.nom}</h3>
-                <span
-                  className="text-xs font-bold px-2 py-0.5 rounded-full"
-                  style={{ backgroundColor: 'var(--primary2)18', color: 'var(--primary2)' }}
-                >
-                  {Math.round(recipe.score_nutritionnel)}/100
-                </span>
-              </div>
-              {recipe.nom_malgache && (
-                <p className="text-xs italic mb-2" style={{ color: 'var(--texte-gray)' }}>{recipe.nom_malgache}</p>
-              )}
-              <div className="flex items-center gap-3 text-xs mb-3" style={{ color: 'var(--texte-gray)' }}>
-                <span className="flex items-center gap-1"><Flame size={13} /> {Math.round(recipe.calories_kcal)} kcal</span>
-                <span className="flex items-center gap-1"><Clock size={13} /> {recipe.temps_preparation_min} min</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {recipe.cible.map((c) => (
-                  <span
-                    key={c}
-                    className="text-xs px-2 py-0.5 rounded-full"
-                    style={{ backgroundColor: 'var(--background-gray-color)', color: 'var(--texte-gray)' }}
-                  >
-                    {c.replace(/_/g, ' ')}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
+      <Panel title={`Recipe history (${list.data?.total ?? 0})`}>
+        <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
+          <Field label="Region"><select className={inputClass} value={region} onChange={(e) => setRegion(e.target.value)}><option value="">All</option>{regionOptions().map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+          <Field label="Agent"><select className={inputClass} value={agent} onChange={(e) => setAgent(e.target.value)}><option value="">All</option>{(allAgents.data?.items ?? []).map((a) => <option key={a.id} value={a.id}>{a.full_name}</option>)}</select></Field>
+          <Field label="From"><input type="date" className={inputClass} value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+          <Field label="To"><input type="date" className={inputClass} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+          <Field label="Search"><input className={inputClass} value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+        </div>
+        {list.isLoading && <Loading />}
+        {list.isError && <Notice tone="danger">{errorMessage(list.error)}</Notice>}
+        {list.data && list.data.items.length === 0 && <EmptyState title="No recipe matches these filters" hint="Recipes are saved each time they are generated or attached to an SMS alert." />}
+        <ul className="space-y-4">{list.data?.items.map((r) => <RecipeCard key={r.id} r={r} canSend={admin} onSend={setSending} />)}</ul>
+      </Panel>
+
+      {sending !== null && <RecipeSendModal recipeId={sending} onClose={() => setSending(null)} />}
     </div>
   )
 }

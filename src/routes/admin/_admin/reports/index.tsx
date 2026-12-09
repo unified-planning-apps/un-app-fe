@@ -1,311 +1,107 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { FileText, Download, Loader2, Send, Calendar, Trash2, FileDown } from 'lucide-react'
-import {
-  useGenerateReport,
-  useReportStatus,
-  useDownloadReport,
-  useReportHistory,
-  useReportSchedules,
-  useDeleteReportSchedule,
-  useExportData,
-} from '#/hooks/use-reports'
-import { REGIONS } from '#/lib/regions'
-import { useAuthStore } from '#/stores/auth-store'
-import { EmptyState } from '#/components/ui-states'
-import { toast } from 'sonner'
+import { createFileRoute } from '@tanstack/react-router'
+import { Download, Eye, FileText } from 'lucide-react'
+import { useGenerateReport, useReportCenter, useReportContent } from '#/hooks/use-fieldops'
+import { downloadFile, reportDownloadPath } from '#/lib/api/fieldops'
+import { regionLabel, regionOptions } from '#/components/fieldops/regions'
+import { Button, EmptyState, Field, Loading, Notice, PageHeader, Panel, Table, errorMessage, fmtDate, fmtDateTime, inputClass, useCanWrite, useDebounced } from '#/components/fieldops/ui'
 
-export const Route = createFileRoute('/admin/_admin/reports/')({
-  component: RouteComponent,
-})
+export const Route = createFileRoute('/admin/_admin/reports/')({ component: ReportsPage })
 
-const TYPE_OPTIONS = [
-  { value: 'paludisme_hebdomadaire', label: 'Malaria — weekly' },
-  { value: 'nutrition_hebdomadaire', label: 'Nutrition — weekly' },
-  { value: 'combine_hebdomadaire',   label: 'Combined — weekly' },
-  { value: 'mensuel',                label: 'Monthly' },
-]
+function ReportsPage() {
+  const canWrite = useCanWrite()
+  const [type, setType] = useState('situation_combined')
+  const [region, setRegion] = useState('')
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
+  const [fType, setFType] = useState('')
+  const [fRegion, setFRegion] = useState('')
+  const [fFrom, setFFrom] = useState('')
+  const [fTo, setFTo] = useState('')
+  const [fQ, setFQ] = useState('')
+  const dq = useDebounced(fQ)
+  const [open, setOpen] = useState<number | undefined>()
+  const [busy, setBusy] = useState<string | null>(null)
 
-const STATUT_STYLE: Record<string, { bg: string; text: string; label: string }> = {
-  en_attente: { bg: '#fff7ed', text: '#f97316', label: 'Pending' },
-  en_cours:   { bg: '#eff6ff', text: '#0ea5e9', label: 'Processing' },
-  termine:    { bg: '#f0fdf4', text: '#22c55e', label: 'Done' },
-  erreur:     { bg: '#fef2f2', text: '#ef4444', label: 'Error' },
-}
+  const list = useReportCenter({ report_type: fType || undefined, region_id: fRegion || undefined, date_from: fFrom || undefined, date_to: fTo || undefined, q: dq || undefined })
+  const generate = useGenerateReport()
+  const content = useReportContent(open)
+  const types = list.data?.types ?? { situation_combined: 'Combined situation report', malaria_weekly: 'Malaria weekly report', nutrition_summary: 'Nutrition summary', field_reports: 'Field reports extract' }
 
-function RouteComponent() {
-  const isNationalOrAdmin = useAuthStore(
-    (s) => s.user?.role === 'admin' || s.user?.role === 'national',
-  )
-  const [typeRapport, setTypeRapport] = useState(TYPE_OPTIONS[0].value)
-  const [regionId, setRegionId]       = useState('')
-  const [rapportId, setRapportId]     = useState<string | undefined>()
-
-  const generate       = useGenerateReport()
-  const status         = useReportStatus(rapportId)
-  const download       = useDownloadReport()
-  const history        = useReportHistory()
-  const schedules      = useReportSchedules()
-  const deleteSchedule = useDeleteReportSchedule()
-  const exportData     = useExportData()
-  const [exportRegion, setExportRegion] = useState(REGIONS[0].id)
-  const [exportFormat, setExportFormat] = useState<'csv' | 'json'>('csv')
-
-  const handleExport = () => {
-    exportData.mutate(
-      {
-        regionId: exportRegion,
-        format_export:     exportFormat,
-        inclure_meteo:     true,
-        inclure_paludisme: true,
-        inclure_nutrition: true,
-      },
-      {
-        onSuccess: () => toast.success('Export downloaded.'),
-        onError:   () => toast.error('Export failed.'),
-      },
-    )
-  }
-
-  const handleGenerate = () => {
-    generate.mutate(
-      {
-        type_rapport:     typeRapport as any,
-        format:           'pdf',
-        langue:           'fr',
-        region_id:        regionId || null,
-        inclure_cartes:   true,
-        inclure_shap:     true,
-        inclure_recettes: true,
-        inclure_stocks:   false,
-      },
-      {
-        onSuccess: (res) => {
-          setRapportId(res.rapport_id)
-          toast.success('Report generation started.')
-        },
-        onError: () => toast.error('Unable to start report generation.'),
-      },
-    )
-  }
-
-  const handleDownload = () => {
-    if (!rapportId) return
-    download.mutate(
-      { rapportId, filename: `${typeRapport}-${rapportId}.pdf` },
-      { onError: () => toast.error('Download failed.') },
-    )
+  const download = async (id: number, format: 'pdf' | 'csv' | 'json') => {
+    setBusy(`${id}-${format}`)
+    try { await downloadFile(reportDownloadPath(id), { format }, `healthshield-report-${id}.${format}`) } finally { setBusy(null) }
   }
 
   return (
-    <div className="space-y-8 pb-10">
-      <div>
-        <h1 className="page-title">UNICEF Reports</h1>
-        <p className="page-subtitle">
-          Generation, history and scheduling of malaria/nutrition reports
-        </p>
-      </div>
+    <div className="space-y-6 pb-10">
+      <PageHeader title="Reports" subtitle="Generate reports from platform data, then consult, filter and download them" />
 
-      {/* Generate */}
-      <div
-        className="rounded-2xl border p-5"
-        style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-      >
-        <h2 className="font-semibold text-base mb-4" style={{ color: 'var(--texte-extra-black)' }}>
-          Generate a new report
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
-          <select
-            value={typeRapport}
-            onChange={(e) => setTypeRapport(e.target.value)}
-            className="text-sm px-3 py-2.5 rounded-xl border bg-transparent"
-            style={{ borderColor: 'var(--stroke-dark)', color: 'var(--texte-black)' }}
-          >
-            {TYPE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
-          <select
-            value={regionId}
-            onChange={(e) => setRegionId(e.target.value)}
-            className="text-sm px-3 py-2.5 rounded-xl border bg-transparent"
-            style={{ borderColor: 'var(--stroke-dark)', color: 'var(--texte-black)' }}
-          >
-            <option value="">National (23 regions)</option>
-            {REGIONS.map((r) => (
-              <option key={r.id} value={r.id}>{r.name}</option>
-            ))}
-          </select>
-          <button
-            onClick={handleGenerate}
-            disabled={generate.isPending}
-            className="flex items-center justify-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl"
-            style={{ background: 'linear-gradient(135deg, #023047 0%, #206ebb 100%)', color: '#ffffff' }}
-          >
-            {generate.isPending
-              ? <Loader2 size={16} className="animate-spin" />
-              : <FileText size={16} />}
-            Generate
-          </button>
-        </div>
-
-        {rapportId && status.data && (
-          <div
-            className="flex items-center justify-between rounded-xl p-3"
-            style={{ backgroundColor: 'var(--background-gray-color)' }}
-          >
-            <div className="flex items-center gap-3">
-              <span
-                className="text-xs font-medium px-2.5 py-1 rounded-full"
-                style={(() => {
-                  const s = STATUT_STYLE[status.data.statut] ?? STATUT_STYLE.en_attente
-                  return { backgroundColor: s.bg, color: s.text }
-                })()}
-              >
-                {STATUT_STYLE[status.data.statut]?.label ?? status.data.statut}
-              </span>
-              <span className="text-xs" style={{ color: 'var(--texte-gray)' }}>
-                Report {rapportId}
-              </span>
-            </div>
-            {status.data.statut === 'termine' && (
-              <button
-                onClick={handleDownload}
-                disabled={download.isPending}
-                className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-xl"
-                style={{ background: 'linear-gradient(135deg, #023047 0%, #206ebb 100%)', color: '#ffffff' }}
-              >
-                <Download size={13} /> Download
-              </button>
-            )}
+      {canWrite && (
+        <Panel title="Generate a report" icon={<FileText size={14} />}>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+            <Field label="Report type"><select className={inputClass} value={type} onChange={(e) => setType(e.target.value)}>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label="Scope"><select className={inputClass} value={region} onChange={(e) => setRegion(e.target.value)}><option value="">National</option>{regionOptions().map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+            <Field label="Period start" hint="Default: 7 or 30 days"><input type="date" className={inputClass} value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+            <Field label="Period end"><input type="date" className={inputClass} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+            <div className="flex items-end"><Button loading={generate.isPending} onClick={() => generate.mutate({ report_type: type, region_id: region || null, period_start: start || null, period_end: end || null }, { onSuccess: (r) => setOpen(r.id) })}>Generate</Button></div>
           </div>
+          {generate.isError && <div className="mt-3"><Notice tone="danger">{errorMessage(generate.error)}</Notice></div>}
+        </Panel>
+      )}
+
+      <Panel title={`Report history (${list.data?.total ?? 0})`}>
+        <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
+          <Field label="Type"><select className={inputClass} value={fType} onChange={(e) => setFType(e.target.value)}><option value="">All</option>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field label="Region"><select className={inputClass} value={fRegion} onChange={(e) => setFRegion(e.target.value)}><option value="">All</option>{regionOptions().map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+          <Field label="Generated from"><input type="date" className={inputClass} value={fFrom} onChange={(e) => setFFrom(e.target.value)} /></Field>
+          <Field label="Generated to"><input type="date" className={inputClass} value={fTo} onChange={(e) => setFTo(e.target.value)} /></Field>
+          <Field label="Search title"><input className={inputClass} value={fQ} onChange={(e) => setFQ(e.target.value)} /></Field>
+        </div>
+        {list.isLoading && <Loading />}
+        {list.isError && <Notice tone="danger">{errorMessage(list.error)}</Notice>}
+        {list.data && list.data.items.length === 0 && <EmptyState title="No report generated" hint="Generate your first report with the form above." />}
+        {list.data && list.data.items.length > 0 && (
+          <Table columns={['Generated', 'Title', 'Scope', 'Period', 'By', '']} minWidth={900}>
+            {list.data.items.map((r) => (
+              <tr key={r.id}>
+                <td>{fmtDateTime(r.created_at)}</td>
+                <td className="hs-strong">{types[r.report_type] ?? r.report_type}</td>
+                <td>{r.region_id ? regionLabel(r.region_id) : 'National'}</td>
+                <td>{fmtDate(r.period_start)} to {fmtDate(r.period_end)}</td>
+                <td>{r.created_by ?? '-'}</td>
+                <td>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" onClick={() => setOpen(open === r.id ? undefined : r.id)}><Eye size={14} /> {open === r.id ? 'Hide' : 'View'}</Button>
+                    {(['pdf', 'csv', 'json'] as const).map((f) => <Button key={f} variant="secondary" loading={busy === `${r.id}-${f}`} onClick={() => download(r.id, f)}><Download size={14} /> {f.toUpperCase()}</Button>)}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </Table>
         )}
-      </div>
+      </Panel>
 
-      {/* History */}
-      <div
-        className="rounded-2xl border overflow-hidden"
-        style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-      >
-        <div className="flex items-center gap-2 p-5 border-b" style={{ borderColor: 'var(--stroke-dark)' }}>
-          <FileText className="w-5 h-5" style={{ color: 'var(--primary)' }} />
-          <h2 className="font-semibold text-base" style={{ color: 'var(--texte-extra-black)' }}>
-            Report history
-          </h2>
-        </div>
-        {history.data && history.data.length === 0 && (
-          <EmptyState
-            icon={<FileText size={20} />}
-            title="No reports generated"
-            description="Generate your first report using the form above — it will appear here ready to download."
-          />
-        )}
-        <div className="divide-y" style={{ borderColor: 'var(--stroke-dark)' }}>
-          {history.data?.map((r) => (
-            <div key={r.rapport_id} className="p-5 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium" style={{ color: 'var(--texte-extra-black)' }}>
-                  {r.type_rapport}
-                </p>
-                <p className="text-xs" style={{ color: 'var(--texte-gray)' }}>
-                  {r.region_name ?? 'National'} · {new Date(r.genere_le).toLocaleDateString('en-GB')}
-                </p>
-              </div>
-              <span className="text-xs" style={{ color: 'var(--texte-gray)' }}>
-                {r.taille_ko.toFixed(0)} KB
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Raw data export */}
-      <div
-        className="rounded-2xl border p-5"
-        style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-      >
-        <div className="flex items-center gap-2 mb-4">
-          <FileDown className="w-5 h-5" style={{ color: 'var(--primary)' }} />
-          <h2 className="font-semibold text-base" style={{ color: 'var(--texte-extra-black)' }}>
-            Raw export (CSV / JSON)
-          </h2>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <select
-            value={exportRegion}
-            onChange={(e) => setExportRegion(e.target.value)}
-            className="text-sm px-3 py-2.5 rounded-xl border bg-transparent"
-            style={{ borderColor: 'var(--stroke-dark)', color: 'var(--texte-black)' }}
-          >
-            {REGIONS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
-          <select
-            value={exportFormat}
-            onChange={(e) => setExportFormat(e.target.value as 'csv' | 'json')}
-            className="text-sm px-3 py-2.5 rounded-xl border bg-transparent"
-            style={{ borderColor: 'var(--stroke-dark)', color: 'var(--texte-black)' }}
-          >
-            <option value="csv">CSV</option>
-            <option value="json">JSON</option>
-          </select>
-          <button
-            onClick={handleExport}
-            disabled={exportData.isPending}
-            className="flex items-center justify-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl"
-            style={{ background: 'linear-gradient(135deg, #023047 0%, #206ebb 100%)', color: '#ffffff' }}
-          >
-            {exportData.isPending
-              ? <Loader2 size={16} className="animate-spin" />
-              : <FileDown size={16} />}
-            Export
-          </button>
-        </div>
-        <p className="text-xs mt-3" style={{ color: 'var(--texte-gray)' }}>
-          Includes weather, malaria and nutrition data for the selected region.
-        </p>
-      </div>
-
-      {/* Schedules — national/admin only */}
-      {isNationalOrAdmin && (
-        <div
-          className="rounded-2xl border overflow-hidden"
-          style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-        >
-          <div className="flex items-center gap-2 p-5 border-b" style={{ borderColor: 'var(--stroke-dark)' }}>
-            <Calendar className="w-5 h-5" style={{ color: 'var(--primary)' }} />
-            <h2 className="font-semibold text-base" style={{ color: 'var(--texte-extra-black)' }}>
-              Scheduled reports
-            </h2>
-          </div>
-          {schedules.data && schedules.data.length === 0 && (
-            <EmptyState
-              icon={<Calendar size={20} />}
-              title="No active schedules"
-              description="Scheduled reports are sent automatically by email at the chosen frequency."
-            />
-          )}
-          <div className="divide-y" style={{ borderColor: 'var(--stroke-dark)' }}>
-            {schedules.data?.map((p) => (
-              <div key={p.planification_id} className="p-5 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium" style={{ color: 'var(--texte-extra-black)' }}>
-                    {p.type_rapport}
-                  </p>
-                  <p className="text-xs flex items-center gap-1" style={{ color: 'var(--texte-gray)' }}>
-                    <Send size={12} /> {p.destinataires_email.length} recipient(s) · {p.frequence}
-                  </p>
+      {open !== undefined && (
+        <Panel title={content.data?.title ?? 'Report'}>
+          {content.isLoading && <Loading />}
+          {content.isError && <Notice tone="danger">{errorMessage(content.error)}</Notice>}
+          {content.data && (
+            <div className="space-y-6">
+              <Notice tone="warning">{content.data.model_notice}</Notice>
+              {content.data.sections.map((s) => (
+                <div key={s.heading}>
+                  <h3 className="mb-2 text-sm font-semibold" style={{ color: 'var(--texte-extra-black)' }}>{s.heading}</h3>
+                  {s.table.rows.length === 0 ? <p className="text-xs" style={{ color: 'var(--texte-gray)' }}>No data for this period.</p> : (
+                    <Table columns={s.table.columns} minWidth={600}>
+                      {s.table.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}
+                    </Table>
+                  )}
                 </div>
-                <button
-                  onClick={() => p.planification_id && deleteSchedule.mutate(p.planification_id)}
-                  className="p-2 rounded-lg hover:opacity-70"
-                  style={{ color: '#ef4444' }}
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
+              ))}
+            </div>
+          )}
+        </Panel>
       )}
     </div>
   )

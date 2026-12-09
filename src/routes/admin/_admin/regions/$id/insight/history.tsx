@@ -1,112 +1,67 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { History, Thermometer, CloudRain } from 'lucide-react'
-import { useWeatherHistory } from '#/hooks/use-weather'
-import { SkeletonCards, ErrorState } from '#/components/ui-states'
+import { createFileRoute } from '@tanstack/react-router'
+import { CloudRain, Droplets, Thermometer } from 'lucide-react'
+import { useClimateHistory } from '#/hooks/use-fieldops'
+import { BarSeries, TrendChart } from '#/components/fieldops/charts'
+import { EmptyState, Loading, Notice, Panel, Segmented, StatCard, errorMessage } from '#/components/fieldops/ui'
 
-export const Route = createFileRoute('/admin/_admin/regions/$id/insight/history')({
-  component: RouteComponent,
-})
+export const Route = createFileRoute('/admin/_admin/regions/$id/insight/history')({ component: ClimateHistory })
 
-function isoDaysAgo(days: number) {
-  const d = new Date()
-  d.setDate(d.getDate() - days)
-  return d.toISOString().slice(0, 10)
-}
+type Range = '14' | '30' | '90'
+const short = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
-function Chart({ data, dataKey, color, unit }: { data: any[]; dataKey: string; color: string; unit: string }) {
-  const values = data.map((d) => d[dataKey] ?? 0)
-  const max = Math.max(1, ...values)
-  const min = Math.min(0, ...values)
-  const range = max - min || 1
-
-  return (
-    <div className="flex items-end gap-0.5 h-24">
-      {data.map((d, i) => (
-        <div
-          key={i}
-          className="flex-1 rounded-t-sm transition-all"
-          title={`${d.date}: ${d[dataKey]}${unit}`}
-          style={{
-            height: `${Math.max(2, ((d[dataKey] - min) / range) * 88)}px`,
-            backgroundColor: color,
-            opacity: 0.3 + (i / data.length) * 0.7,
-          }}
-        />
-      ))}
-    </div>
-  )
-}
-
-function RouteComponent() {
+function ClimateHistory() {
   const regionId = Route.useParams().id
-  const [rangeDays, setRangeDays] = useState(30)
-
-  const dateDebut = isoDaysAgo(rangeDays)
-  const dateFin = isoDaysAgo(0)
-  const history = useWeatherHistory(regionId, dateDebut, dateFin)
+  const [range, setRange] = useState<Range>('30')
+  const history = useClimateHistory(regionId, Number(range))
+  const records = history.data?.records ?? []
+  const total = records.reduce((n, r) => n + (r.precipitation_mm ?? 0), 0)
+  const mean = records.length ? records.reduce((n, r) => n + r.temp_mean_c, 0) / records.length : null
+  const humidity = records.filter((r) => r.humidity_pct !== null)
+  const meanHumidity = humidity.length ? humidity.reduce((n, r) => n + (r.humidity_pct ?? 0), 0) / humidity.length : null
+  const labels = records.map((r) => short(r.date))
 
   return (
-    <div className="space-y-8 pb-10">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold flex items-center gap-2" style={{ color: 'var(--texte-extra-black)' }}>
-          <History className="w-4 h-4" style={{ color: 'var(--primary2)' }} />
-          Climate history
-        </h2>
-        <div className="flex items-center gap-1.5">
-          {[14, 30, 90].map((d) => (
-            <button
-              key={d}
-              onClick={() => setRangeDays(d)}
-              className="text-xs font-medium px-3 py-1.5 rounded-full border transition-all"
-              style={rangeDays === d
-                ? { backgroundColor: 'var(--primary)', color: 'white', borderColor: 'var(--primary)' }
-                : { color: 'var(--texte-gray)', borderColor: 'var(--stroke-dark)' }}
-            >
-              {d}j
-            </button>
-          ))}
-        </div>
+    <div className="space-y-6 pb-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm" style={{ color: 'var(--hs-text-3)' }}>Daily observations at the regional capital, from satellite reanalysis.</p>
+        <Segmented<Range> label="Period" value={range} onChange={setRange} options={[{ value: '14', label: '14 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }]} />
       </div>
 
-      {history.isLoading && <SkeletonCards count={2} height={180} />}
-      {history.isError && (
-        <ErrorState
-          title="History unavailable"
-          description="No climate data recorded for this period, or the service did not respond."
-          onRetry={() => history.refetch()}
-        />
-      )}
+      {history.isLoading && <Loading label="Loading observations" rows={4} />}
+      {history.isError && <Notice tone="warning">Climate history is unavailable: {errorMessage(history.error)}</Notice>}
+      {history.data && records.length === 0 && <Panel><EmptyState title="No observation returned for this period" hint="Try a different period." /></Panel>}
 
-      {history.data && history.data.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div
-            className="rounded-2xl border p-5"
-            style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-          >
-            <div className="flex items-center gap-2 mb-4">
-              <Thermometer className="w-4 h-4" style={{ color: '#ef4444' }} />
-              <p className="text-sm font-semibold" style={{ color: 'var(--texte-extra-black)' }}>Average temperature (°C)</p>
-            </div>
-            <Chart data={history.data} dataKey="temperature_moy_c" color="#ef4444" unit="°C" />
+      {records.length > 0 && (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatCard icon={<Thermometer size={18} />} label="Mean temperature" value={mean === null ? '-' : `${mean.toFixed(1)}°C`} />
+            <StatCard icon={<CloudRain size={18} />} label="Total rainfall" value={`${total.toFixed(0)} mm`} hint={`${records.length} observation days`} />
+            <StatCard icon={<Droplets size={18} />} label="Mean humidity" value={meanHumidity === null ? '-' : `${meanHumidity.toFixed(0)}%`} />
           </div>
-          <div
-            className="rounded-2xl border p-5"
-            style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-          >
-            <div className="flex items-center gap-2 mb-4">
-              <CloudRain className="w-4 h-4" style={{ color: '#0ea5e9' }} />
-              <p className="text-sm font-semibold" style={{ color: 'var(--texte-extra-black)' }}>Precipitation (mm)</p>
-            </div>
-            <Chart data={history.data} dataKey="precipitations_mm" color="#0ea5e9" unit="mm" />
+          <Panel title="Temperature">
+            <TrendChart
+              ariaLabel="Daily minimum, mean and maximum temperature"
+              labels={labels}
+              zeroBased={false}
+              format={(v) => `${Math.round(v)}°`}
+              series={[
+                { name: 'Maximum', color: 'var(--lv-ROUGE)', values: records.map((r) => r.temp_max_c) },
+                { name: 'Mean', color: 'var(--hs-accent)', values: records.map((r) => r.temp_mean_c) },
+                { name: 'Minimum', color: 'var(--lv-VERT)', values: records.map((r) => r.temp_min_c) },
+              ]}
+            />
+          </Panel>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <Panel title="Daily rainfall (mm)">
+              <BarSeries ariaLabel="Daily rainfall in millimetres" labels={labels} values={records.map((r) => r.precipitation_mm)} format={(v) => `${v.toFixed(1)} mm`} />
+            </Panel>
+            <Panel title="Relative humidity">
+              <TrendChart ariaLabel="Daily relative humidity" labels={labels} zeroBased={false} format={(v) => `${Math.round(v)}%`} series={[{ name: 'Humidity', color: 'var(--hs-accent)', values: records.map((r) => r.humidity_pct) }]} />
+            </Panel>
           </div>
-        </div>
-      )}
-
-      {history.data && history.data.length === 0 && (
-        <p className="text-sm text-center py-8" style={{ color: 'var(--texte-gray)' }}>
-          No historical data available for this period.
-        </p>
+          <p className="text-xs" style={{ color: 'var(--hs-text-3)' }}>Source: {history.data?.source}. Available with a delay of about three days.</p>
+        </>
       )}
     </div>
   )

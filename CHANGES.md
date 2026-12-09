@@ -49,7 +49,7 @@ user card, and logout.
 - Dashboard, regions map, region "Analyse IA" tab now call the real
   endpoints (combined predictions, malaria/nutrition risk maps, alerts,
   weekly trends, national weather summary).
-- `components/Map.tsx` now plots the real 22 regions and colors markers by
+- `components/Map.tsx` now plots the real 23 regions and colors markers by
   live malaria risk level instead of a hardcoded lat/lng table.
 
 ## 6. New pages added (backend features with no prior UI)

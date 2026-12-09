@@ -176,6 +176,12 @@ function RouteComponent() {
                                         cliquez ici.
                                     </Link>
                                 </p>
+                                <p className="text-center text-sm" style={{ color: 'var(--texte-gray)' }}>
+                                    Agent de terrain ?{' '}
+                                    <Link to='/auth/agent-signup' className="font-semibold" style={{ color: 'var(--primary)' }}>
+                                        demandez un accès.
+                                    </Link>
+                                </p>
                             </form>
                         </Form>
                     </div>

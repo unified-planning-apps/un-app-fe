@@ -1,177 +1,95 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { Package, Save, Loader2, AlertTriangle } from 'lucide-react'
-import { useHumanitarianStocks, useUpdateHumanitarianStocks } from '#/hooks/use-nutrition'
-import { useAuthStore } from '#/stores/auth-store'
-import { SkeletonCards, ErrorState } from '#/components/ui-states'
-import { REGIONS } from '#/lib/regions'
-import type { StockHumanitaireInput } from '#/lib/schemas/nutrition'
-import { toast } from 'sonner'
+import { createFileRoute } from '@tanstack/react-router'
+import { useRegionStock, useSaveStock, useStockSummary } from '#/hooks/use-fieldops'
+import { regionOptions } from '#/components/fieldops/regions'
+import { Button, Field, Loading, Notice, PageHeader, Panel, Pill, Table, errorMessage, fmtDateTime, inputClass, useCanWrite } from '#/components/fieldops/ui'
 
-export const Route = createFileRoute('/admin/_admin/stocks/')({
-  beforeLoad: () => {
-    if (typeof window === 'undefined') return
-    const role = useAuthStore.getState().user?.role
-    if (role !== 'admin' && role !== 'national') {
-      throw redirect({ to: '/admin/dashboard' })
-    }
-  },
-  component: RouteComponent,
-})
+export const Route = createFileRoute('/admin/_admin/stocks/')({ component: StocksPage })
 
-const STOCK_FIELDS: Array<{ key: keyof StockHumanitaireInput; label: string; unit: string }> = [
-  { key: 'rutf_sachets', label: 'RUTF', unit: 'sachets' },
-  { key: 'rusf_sachets', label: 'RUSF', unit: 'sachets' },
-  { key: 'plumpy_nut_sachets', label: "Plumpy'Nut", unit: 'sachets' },
-  { key: 'spiruline_kg', label: 'Spiruline', unit: 'kg' },
-  { key: 'sel_iode_kg', label: 'Sel iodé', unit: 'kg' },
-  { key: 'vitamine_a_capsules', label: 'Vitamine A', unit: 'capsules' },
-  { key: 'fer_folate_comprimes', label: 'Fer-Folate', unit: 'comprimés' },
-  { key: 'zinc_comprimes', label: 'Zinc', unit: 'comprimés' },
-]
-
-const STATUT_STYLE: Record<string, { bg: string; text: string }> = {
-  sufficient: { bg: '#f0fdf4', text: '#22c55e' },
-  low: { bg: '#fff7ed', text: '#f97316' },
-  critical: { bg: '#fef2f2', text: '#ef4444' },
-  'out of stock': { bg: '#fef2f2', text: '#b91c1c' },
+const STATUS: Record<string, { tone: 'success' | 'warning' | 'danger' | 'neutral'; label: string }> = {
+  adequate: { tone: 'success', label: 'Adequate' }, low: { tone: 'warning', label: 'Low' }, critical: { tone: 'danger', label: 'Critical' },
+  unknown: { tone: 'neutral', label: 'Unknown' }, no_data: { tone: 'neutral', label: 'No inventory recorded' },
 }
+const days = (v: number | null) => (v === null ? '-' : `${v.toFixed(1)} days`)
 
-function RouteComponent() {
-  const [regionId, setRegionId] = useState(REGIONS[0].id)
-  const stocks = useHumanitarianStocks(regionId)
-  const updateStocks = useUpdateHumanitarianStocks()
-
-  const [form, setForm] = useState<Record<string, number>>({})
+function StocksPage() {
+  const canWrite = useCanWrite()
+  const [region, setRegion] = useState('MDG-SOF')
+  const stock = useRegionStock(region)
+  const summary = useStockSummary()
+  const save = useSaveStock()
+  const [values, setValues] = useState<Record<string, string>>({})
 
   useEffect(() => {
-    if (stocks.data) {
-      setForm(
-        Object.fromEntries(STOCK_FIELDS.map((f) => [f.key, (stocks.data as never)[f.key] ?? 0])),
-      )
-    }
-  }, [stocks.data])
+    if (stock.data) setValues(Object.fromEntries(stock.data.items.map((i) => [i.code, String(i.quantity)])))
+  }, [stock.data])
 
-  const handleSave = () => {
-    updateStocks.mutate(
-      { regionId, data: form as StockHumanitaireInput },
-      {
-        onSuccess: () => toast.success('Stocks updated.'),
-        onError: () => toast.error('Unable to update stocks.'),
-      },
-    )
-  }
-
-  const statutStyle = stocks.data ? STATUT_STYLE[stocks.data.statut_stock] ?? STATUT_STYLE.sufficient : undefined
+  const submit = () =>
+    save.mutate({ regionId: region, quantities: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, Number(v || 0)])) })
+  const s = stock.data
+  const sam = (STATUS[s?.sam_status ?? 'no_data'] ?? STATUS.unknown)
+  const mam = (STATUS[s?.mam_status ?? 'no_data'] ?? STATUS.unknown)
 
   return (
-    <div className="max-w-3xl mx-auto space-y-8 pb-10">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="page-title">
-            Humanitarian Stocks
-          </h1>
-          <p className="page-subtitle">
-            RUTF / RUSF / micronutrient inventory by region
-          </p>
-        </div>
-        <select
-          value={regionId}
-          onChange={(e) => setRegionId(e.target.value)}
-          className="text-sm px-3 py-2 rounded-xl border bg-transparent"
-          style={{ borderColor: 'var(--stroke-dark)', color: 'var(--texte-black)' }}
-        >
-          {REGIONS.map((r) => (
-            <option key={r.id} value={r.id}>{r.name}</option>
-          ))}
-        </select>
-      </div>
+    <div className="space-y-6 pb-10">
+      <PageHeader title="Humanitarian Stocks" subtitle="Therapeutic food and micronutrient inventory by region, with an estimate of treatment coverage" />
+      <Notice tone="info">
+        This section tracks how many therapeutic food sachets (RUTF, RUSF) and supplements are on hand in each region. The platform compares them with the number of children expected to need treatment, based on the predicted malnutrition rates, to estimate how many days of treatment the stock covers.
+      </Notice>
 
-      {stocks.isLoading && <SkeletonCards count={3} height={92} />}
-      {stocks.isError && <ErrorState onRetry={() => stocks.refetch()} />}
-
-      {stocks.data && (
-        <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-            <div
-              className="rounded-2xl border p-5"
-              style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-            >
-              <p className="text-xs mb-1" style={{ color: 'var(--texte-gray)' }}>Overall status</p>
-              <span
-                className="text-sm font-semibold px-2.5 py-1 rounded-full capitalize"
-                style={{ backgroundColor: statutStyle?.bg, color: statutStyle?.text }}
-              >
-                {stocks.data.statut_stock}
-              </span>
+      <Panel title="Regional inventory" actions={
+        <select className={`${inputClass} !w-56`} value={region} onChange={(e) => setRegion(e.target.value)}>{regionOptions().map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+      }>
+        {stock.isLoading && <Loading />}
+        {stock.isError && <Notice tone="danger">{errorMessage(stock.error)}</Notice>}
+        {s && (
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+            <div>
+              <div className="grid grid-cols-2 gap-3">
+                {s.items.map((item) => (
+                  <Field key={item.code} label={`${item.label} (${item.unit})`}>
+                    <input type="number" min={0} className={inputClass} disabled={!canWrite} value={values[item.code] ?? ''} onChange={(e) => setValues({ ...values, [item.code]: e.target.value })} />
+                  </Field>
+                ))}
+              </div>
+              {canWrite && <div className="mt-4 flex items-center gap-3"><Button loading={save.isPending} onClick={submit}>Save inventory</Button>{save.isSuccess && <span className="text-xs" style={{ color: '#15803d' }}>Inventory saved</span>}</div>}
+              {save.isError && <div className="mt-3"><Notice tone="danger">{errorMessage(save.error)}</Notice></div>}
+              {s.items.some((i) => i.updated_at) && <p className="mt-3 text-[11px]" style={{ color: 'var(--texte-gray)' }}>Last update: {fmtDateTime(s.items.find((i) => i.updated_at)?.updated_at)} by {s.items.find((i) => i.updated_by)?.updated_by}</p>}
             </div>
-            <div
-              className="rounded-2xl border p-5"
-              style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-            >
-              <p className="text-xs mb-1" style={{ color: 'var(--texte-gray)' }}>SAM coverage</p>
-              <p className="text-lg font-bold" style={{ color: 'var(--texte-extra-black)' }}>{stocks.data.days_couverture_sam} days</p>
-            </div>
-            <div
-              className="rounded-2xl border p-5"
-              style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-            >
-              <p className="text-xs mb-1" style={{ color: 'var(--texte-gray)' }}>MAM coverage</p>
-              <p className="text-lg font-bold" style={{ color: 'var(--texte-extra-black)' }}>{stocks.data.days_couverture_mam} days</p>
-            </div>
-          </div>
-
-          {(stocks.data.statut_stock === 'critical' || stocks.data.statut_stock === 'out of stock') && (
-            <div
-              className="rounded-xl p-3 flex items-center gap-2"
-              style={{ backgroundColor: '#fef2f2', border: '1px solid #fecaca' }}
-            >
-              <AlertTriangle size={16} style={{ color: '#ef4444' }} />
-              <p className="text-xs" style={{ color: '#b91c1c' }}>
-                Critical stock level — urgent replenishment recommended.
+            <div className="space-y-4">
+              <div className="rounded-xl border p-4" style={{ borderColor: 'var(--stroke-dark)' }}>
+                <p className="text-xs" style={{ color: 'var(--texte-gray)' }}>Severe acute malnutrition (RUTF) coverage</p>
+                <div className="mt-1 flex items-center justify-between"><span className="text-2xl font-bold" style={{ color: 'var(--texte-extra-black)' }}>{days(s.sam_coverage_days)}</span><Pill tone={sam.tone}>{sam.label}</Pill></div>
+                <p className="mt-1 text-xs" style={{ color: 'var(--texte-gray)' }}>Expected children: {s.expected_sam_children ?? 'not available'}</p>
+              </div>
+              <div className="rounded-xl border p-4" style={{ borderColor: 'var(--stroke-dark)' }}>
+                <p className="text-xs" style={{ color: 'var(--texte-gray)' }}>Moderate acute malnutrition (RUSF) coverage</p>
+                <div className="mt-1 flex items-center justify-between"><span className="text-2xl font-bold" style={{ color: 'var(--texte-extra-black)' }}>{days(s.mam_coverage_days)}</span><Pill tone={mam.tone}>{mam.label}</Pill></div>
+                <p className="mt-1 text-xs" style={{ color: 'var(--texte-gray)' }}>Expected children: {s.expected_mam_children ?? 'not available'}</p>
+              </div>
+              {(s.expected_sam_children === null) && <Notice tone="warning">Coverage needs a nutrition prediction for this region. Run the predictions from the Dashboard.</Notice>}
+              <p className="text-[11px]" style={{ color: 'var(--texte-gray)' }}>
+                Planning assumptions: {Math.round(Number(s.assumptions.under5_share) * 100)}% of the population is under 5 years old; {String(s.assumptions.rutf_sachets_per_child_per_day)} RUTF and {String(s.assumptions.rusf_sachets_per_child_per_day)} RUSF sachet(s) per child per day. {String(s.assumptions.basis)}
               </p>
             </div>
-          )}
-
-          <div
-            className="rounded-2xl border p-5"
-            style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-          >
-            <div className="flex items-center gap-2 mb-4">
-              <Package className="w-5 h-5" style={{ color: 'var(--primary)' }} />
-              <h2 className="font-semibold text-base" style={{ color: 'var(--texte-extra-black)' }}>
-                Update inventory
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-              {STOCK_FIELDS.map((f) => (
-                <label key={f.key} className="text-xs" style={{ color: 'var(--texte-gray)' }}>
-                  {f.label} ({f.unit})
-                  <input
-                    type="number"
-                    min={0}
-                    value={form[f.key] ?? 0}
-                    onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: Number(e.target.value) }))}
-                    className="w-full mt-1 px-3 py-2 rounded-xl border text-sm"
-                    style={{ borderColor: 'var(--stroke-dark)', color: 'var(--texte-black)' }}
-                  />
-                </label>
-              ))}
-            </div>
-
-            <button
-              onClick={handleSave}
-              disabled={updateStocks.isPending}
-              className="flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl text-white"
-              style={{ background: 'linear-gradient(135deg, #023047 0%, #206ebb 100%)', color: '#ffffff' }}
-            >
-              {updateStocks.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-              Save inventory
-            </button>
           </div>
-        </>
-      )}
+        )}
+      </Panel>
+
+      <Panel title="National overview">
+        {summary.isLoading ? <Loading /> : (
+          <Table columns={['Region', 'SAM coverage', 'MAM coverage', 'Status']} minWidth={520}>
+            {summary.data?.items.map((r) => {
+              const st = STATUS[r.sam_status] ?? STATUS.unknown
+              return (
+                <tr key={r.region_id} className="cursor-pointer" onClick={() => setRegion(r.region_id)}>
+                  <td className="hs-strong">{r.name}</td><td>{days(r.sam_coverage_days)}</td><td>{days(r.mam_coverage_days)}</td><td><Pill tone={st.tone}>{st.label}</Pill></td>
+                </tr>
+              )
+            })}
+          </Table>
+        )}
+      </Panel>
     </div>
   )
 }

@@ -1,254 +1,70 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
-import { useState } from 'react'
-import { Activity, AlertTriangle, RefreshCw, History, Layers, Loader2, Play } from 'lucide-react'
-import { useModelHealth, useForceRetraining, useModelBacktest, useBatchPredictions } from '#/hooks/use-predictions'
-import { useAuthStore } from '#/stores/auth-store'
-import { SkeletonCards, ErrorState } from '#/components/ui-states'
-import { REGIONS, getRegionName } from '#/lib/regions'
-import { toast } from 'sonner'
+import { createFileRoute } from '@tanstack/react-router'
+import { RefreshCw } from 'lucide-react'
+import { useModels, usePredictionStatus, useRetrain, useRunPredictions } from '#/hooks/use-fieldops'
+import { Button, Loading, Notice, PageHeader, Panel, Pill, errorMessage, fmtDateTime, useIsAdmin } from '#/components/fieldops/ui'
 
-export const Route = createFileRoute('/admin/_admin/models/')({
-  beforeLoad: () => {
-    if (typeof window === 'undefined') return
-    const role = useAuthStore.getState().user?.role
-    if (role !== 'admin' && role !== 'national') {
-      throw redirect({ to: '/admin/dashboard' })
-    }
-  },
-  component: RouteComponent,
-})
+export const Route = createFileRoute('/admin/_admin/models/')({ component: ModelsPage })
 
-const STATUT_STYLE: Record<string, { bg: string; text: string; label: string }> = {
-  optimal: { bg: '#f0fdf4', text: '#22c55e', label: 'Optimal' },
-  surveillance: { bg: '#fff7ed', text: '#f97316', label: 'Monitoring' },
-  retraining_requis: { bg: '#fef2f2', text: '#ef4444', label: 'Retraining required' },
-}
+const METRIC_LABELS: Record<string, string> = { accuracy: 'Accuracy', auc_roc: 'AUC-ROC', f1_score: 'F1 score', precision: 'Precision', recall: 'Recall', mae_gam: 'MAE (GAM, points)', rmse_gam: 'RMSE (GAM, points)', n_train: 'Training rows', n_test: 'Test rows', n_features: 'Features' }
 
-const NIVEAU_STYLE: Record<string, { bg: string; text: string }> = {
-  faible: { bg: '#f0fdf4', text: '#22c55e' },
-  moyen: { bg: '#fff7ed', text: '#f97316' },
-  'élevé': { bg: '#fef2f2', text: '#ef4444' },
-  'très élevé': { bg: '#fef2f2', text: '#b91c1c' },
-}
+// row counts and the number of variables are whole numbers: 10,296, not 10296.000
+const COUNTS = new Set(['n_train', 'n_test', 'n_features'])
 
-function RouteComponent() {
-  const isAdmin = useAuthStore((s) => s.user?.role === 'admin')
-  const health = useModelHealth()
-  const retrain = useForceRetraining()
-
-  // Backtest
-  const [backtestRegion, setBacktestRegion] = useState(REGIONS[0].id)
-  const [backtestModele, setBacktestModele] = useState<'paludisme' | 'nutrition'>('paludisme')
-  const backtest = useModelBacktest(backtestRegion, backtestModele, 6)
-
-  // Batch predictions
-  const [selectedRegions, setSelectedRegions] = useState<string[]>(REGIONS.slice(0, 5).map((r) => r.id))
-  const batch = useBatchPredictions()
-
-  const toggleRegion = (id: string) => {
-    setSelectedRegions((prev) => (prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id]))
-  }
-
-  const runBatch = () => {
-    if (selectedRegions.length === 0) {
-      toast.error('Sélectionnez au moins une région.')
-      return
-    }
-    batch.mutate(
-      { regions: selectedRegions, horizon_jours: 14, inclure_shap: false },
-      { onError: () => toast.error('Batch prediction failed.') },
-    )
-  }
+function ModelsPage() {
+  const admin = useIsAdmin()
+  const models = useModels()
+  const retrain = useRetrain()
+  const run = useRunPredictions()
+  const status = usePredictionStatus()
+  const running = status.data?.run?.status === 'running'
+  const busy = models.data?.jobs.some((j) => j.status === 'running') ?? false
 
   return (
-    <div className="space-y-8 pb-10">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="page-title">
-            ML Model Health
-          </h1>
-          <p className="page-subtitle">
-            Performance, drift (PSI), backtest and multi-region predictions
+    <div className="space-y-6 pb-10">
+      <PageHeader title="ML Models" subtitle="Loaded models, training data provenance, retraining and prediction runs" />
+      {models.isLoading && <Loading />}
+      {models.isError && <Notice tone="danger">{errorMessage(models.error)}</Notice>}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {models.data?.models.map((m) => (
+          <Panel key={m.name} title={m.label} actions={<Pill tone={m.loaded ? 'success' : 'danger'}>{m.loaded ? 'Loaded' : 'Not loaded'}</Pill>}>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              <dt style={{ color: 'var(--texte-gray)' }}>Version</dt><dd style={{ color: 'var(--texte-extra-black)' }}>{m.version ?? '-'}</dd>
+              <dt style={{ color: 'var(--texte-gray)' }}>Features</dt><dd style={{ color: 'var(--texte-extra-black)' }}>{m.feature_count}</dd>
+              {m.regions_covered !== null && (<><dt style={{ color: 'var(--texte-gray)' }}>Regions covered</dt><dd style={{ color: 'var(--texte-extra-black)' }}>{m.regions_covered}</dd></>)}
+              {m.trained_at && (<><dt style={{ color: 'var(--texte-gray)' }}>Trained</dt><dd style={{ color: 'var(--texte-extra-black)' }}>{fmtDateTime(m.trained_at)}</dd></>)}
+            </dl>
+            <p className="mb-1 mt-4 text-xs font-semibold" style={{ color: 'var(--texte-extra-black)' }}>Evaluation on the training distribution</p>
+            <ul className="grid grid-cols-2 gap-1 text-xs" style={{ color: 'var(--texte-gray)' }}>
+              {Object.entries(m.metrics).filter(([k, v]) => typeof v === 'number' && k in METRIC_LABELS).map(([k, v]) => <li key={k}>{METRIC_LABELS[k]}: <strong style={{ color: 'var(--texte-extra-black)' }}>{COUNTS.has(k) ? Math.round(Number(v)).toLocaleString('en-US') : Number(v).toFixed(3)}</strong></li>)}
+            </ul>
+            {/* <p className="mt-2 text-[11px]" style={{ color: 'var(--texte-gray)' }}>These figures measure agreement with synthetic data, not predictive skill on real cases.</p> */}
+            {admin && <div className="mt-4"><Button variant="secondary" loading={retrain.isPending || busy} onClick={() => retrain.mutate(m.name)}><RefreshCw size={14} /> Retrain model</Button></div>}
+          </Panel>
+        ))}
+      </div>
+      {retrain.isError && <Notice tone="danger">{errorMessage(retrain.error)}</Notice>}
+
+      <Panel title="Prediction run" actions={admin ? <Button onClick={() => run.mutate()} loading={run.isPending || running}>Run predictions for all regions</Button> : undefined}>
+        {status.data?.run ? (
+          <p className="text-sm" style={{ color: 'var(--texte-extra-black)' }}>
+            Run #{status.data.run.id} ({status.data.run.status}): {status.data.run.regions_done} of {status.data.run.regions_total} regions, {status.data.run.regions_failed} failed. Started {fmtDateTime(status.data.run.started_at)}{status.data.run.finished_at ? `, finished ${fmtDateTime(status.data.run.finished_at)}` : ''}.
           </p>
-        </div>
-        {isAdmin && (
-          <button
-            onClick={() =>
-              retrain.mutate('tous', {
-                onSuccess: () => toast.success('Retraining started in background.'),
-                onError: () => toast.error('Unable to start retraining.'),
-              })
-            }
-            disabled={retrain.isPending}
-            className="flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-xl text-white"
-            style={{ background: 'linear-gradient(135deg, #023047 0%, #206ebb 100%)', color: '#ffffff' }}
-          >
-            <RefreshCw size={14} className={retrain.isPending ? 'animate-spin' : ''} />
-            Force retraining
-          </button>
-        )}
-      </div>
+        ) : <p className="text-sm" style={{ color: 'var(--texte-gray)' }}>No prediction run yet.</p>}
+      </Panel>
 
-      {health.isLoading && <SkeletonCards count={2} height={170} />}
-      {health.isError && <ErrorState onRetry={() => health.refetch()} />}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {health.data?.map((m) => {
-          const s = STATUT_STYLE[m.statut] ?? STATUT_STYLE.surveillance
-          return (
-            <div
-              key={m.modele}
-              className="rounded-2xl border p-5"
-              style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <Activity size={18} style={{ color: 'var(--primary)' }} />
-                  <h3 className="font-semibold capitalize" style={{ color: 'var(--texte-extra-black)' }}>{m.modele}</h3>
-                </div>
-                <span
-                  className="text-xs font-medium px-2.5 py-1 rounded-full flex items-center gap-1"
-                  style={{ backgroundColor: s.bg, color: s.text }}
-                >
-                  {m.statut === 'retraining_requis' && <AlertTriangle size={12} />}
-                  {s.label}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-3 text-xs" style={{ color: 'var(--texte-gray)' }}>
-                <div>
-                  <p className="opacity-70">Version</p>
-                  <p className="font-semibold text-sm" style={{ color: 'var(--texte-extra-black)' }}>{m.version}</p>
-                </div>
-                <div>
-                  <p className="opacity-70">Drift score (PSI)</p>
-                  <p className="font-semibold text-sm" style={{ color: 'var(--texte-extra-black)' }}>{m.drift_score.toFixed(3)}</p>
-                </div>
-                <div>
-                  <p className="opacity-70">Predictions (7d)</p>
-                  <p className="font-semibold text-sm" style={{ color: 'var(--texte-extra-black)' }}>{m.nb_predictions_7j}</p>
-                </div>
-                <div>
-                  <p className="opacity-70">Trained on</p>
-                  <p className="font-semibold text-sm" style={{ color: 'var(--texte-extra-black)' }}>
-                    {m.date_entrainement ? new Date(m.date_entrainement).toLocaleDateString('en-GB') : '—'}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Backtest */}
-      <div
-        className="rounded-2xl border p-5"
-        style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-      >
-        <div className="flex items-center gap-2 mb-4">
-          <History className="w-5 h-5" style={{ color: 'var(--primary)' }} />
-          <h2 className="font-semibold text-base" style={{ color: 'var(--texte-extra-black)' }}>Backtest — historical performance</h2>
-        </div>
-        <div className="flex items-center gap-3 flex-wrap mb-4">
-          <select
-            value={backtestRegion}
-            onChange={(e) => setBacktestRegion(e.target.value)}
-            className="text-sm px-3 py-2 rounded-xl border bg-transparent"
-            style={{ borderColor: 'var(--stroke-dark)', color: 'var(--texte-black)' }}
-          >
-            {REGIONS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
-          <select
-            value={backtestModele}
-            onChange={(e) => setBacktestModele(e.target.value as 'paludisme' | 'nutrition')}
-            className="text-sm px-3 py-2 rounded-xl border bg-transparent"
-            style={{ borderColor: 'var(--stroke-dark)', color: 'var(--texte-black)' }}
-          >
-            <option value="paludisme">Paludisme</option>
-            <option value="nutrition">Nutrition</option>
-          </select>
-        </div>
-
-        {backtest.isLoading && <p className="text-xs" style={{ color: 'var(--texte-gray)' }}>Computing backtest…</p>}
-        {backtest.data && (
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-5">
-            {[
-              { label: 'MAE', value: backtest.data.mae.toFixed(2) },
-              { label: 'RMSE', value: backtest.data.rmse.toFixed(2) },
-              { label: 'MAPE', value: `${backtest.data.mape_pct.toFixed(1)}%` },
-              { label: 'Correlation', value: backtest.data.correlation.toFixed(2) },
-              { label: 'Bias', value: backtest.data.biais.toFixed(2) },
-            ].map((item) => (
-              <div key={item.label}>
-                <p className="text-xs" style={{ color: 'var(--texte-gray)' }}>{item.label}</p>
-                <p className="text-lg font-bold" style={{ color: 'var(--texte-extra-black)' }}>{item.value}</p>
-              </div>
+      {models.data && models.data.jobs.length > 0 && (
+        <Panel title="Retraining jobs">
+          <ul className="space-y-3">
+            {models.data.jobs.map((j) => (
+              <li key={j.id} className="rounded-lg border p-3 text-xs" style={{ borderColor: 'var(--stroke-dark)' }}>
+                <div className="flex items-center justify-between"><span style={{ color: 'var(--texte-extra-black)' }}>#{j.id} {j.model_name} - {fmtDateTime(j.started_at)} by {j.started_by ?? 'system'}</span><Pill tone={j.status === 'done' ? 'success' : j.status === 'running' ? 'info' : 'danger'}>{j.status}</Pill></div>
+                {j.log_tail && <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap" style={{ color: 'var(--texte-gray)' }}>{j.log_tail}</pre>}
+              </li>
             ))}
-          </div>
-        )}
-      </div>
-
-      {/* Batch predictions */}
-      <div
-        className="rounded-2xl border p-5"
-        style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-      >
-        <div className="flex items-center gap-2 mb-4">
-          <Layers className="w-5 h-5" style={{ color: 'var(--primary)' }} />
-          <h2 className="font-semibold text-base" style={{ color: 'var(--texte-extra-black)' }}>Multi-region predictions</h2>
-        </div>
-        <div className="flex flex-wrap gap-2 mb-4">
-          {REGIONS.map((r) => (
-            <button
-              key={r.id}
-              onClick={() => toggleRegion(r.id)}
-              className="text-xs font-medium px-2.5 py-1.5 rounded-full border transition-all"
-              style={selectedRegions.includes(r.id)
-                ? { backgroundColor: 'var(--primary)', color: 'white', borderColor: 'var(--primary)' }
-                : { color: 'var(--texte-gray)', borderColor: 'var(--stroke-dark)' }}
-            >
-              {r.name}
-            </button>
-          ))}
-        </div>
-        <button
-          onClick={runBatch}
-          disabled={batch.isPending}
-          className="flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl text-white mb-4"
-          style={{ background: 'linear-gradient(135deg, #023047 0%, #206ebb 100%)', color: '#ffffff' }}
-        >
-          {batch.isPending ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
-          Run ({selectedRegions.length} région{selectedRegions.length > 1 ? 's' : ''})
-        </button>
-
-        {batch.data && (
-          <div className="divide-y" style={{ borderColor: 'var(--stroke-dark)' }}>
-            {batch.data.predictions.map((p) => {
-              const style = NIVEAU_STYLE[p.niveau_paludisme] ?? NIVEAU_STYLE.moyen
-              return (
-                <div key={p.region_id} className="py-3 flex items-center justify-between">
-                  <p className="text-sm font-medium" style={{ color: 'var(--texte-extra-black)' }}>{getRegionName(p.region_id)}</p>
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs" style={{ color: 'var(--texte-gray)' }}>
-                      Composite : {(p.score_composite * 100).toFixed(0)}%
-                    </span>
-                    <span
-                      className="text-xs font-semibold px-2.5 py-1 rounded-full capitalize"
-                      style={{ backgroundColor: style.bg, color: style.text }}
-                    >
-                      {p.niveau_paludisme}
-                    </span>
-                  </div>
-                </div>
-              )
-            })}
-            {batch.data.regions_erreur.length > 0 && (
-              <p className="text-xs pt-2" style={{ color: '#ef4444' }}>
-                Error for: {batch.data.regions_erreur.join(', ')}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
+          </ul>
+        </Panel>
+      )}
     </div>
   )
 }

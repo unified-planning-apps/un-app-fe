@@ -1,152 +1,153 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { FileText, Filter, Search } from 'lucide-react'
-import ReportDetail, {
-  REPORT_TYPE_CONFIG,
-  REPORT_STATUS_CONFIG,
-  type ReportType,
-  type ReportSeverity,
-  type ReportStatus,
-} from '#/components/ReportDetail'
+import { createFileRoute } from '@tanstack/react-router'
+import { ClipboardPlus, Download } from 'lucide-react'
+import { useAgents, useCreateFieldReport, useFieldReports, useReviewFieldReport, useSimulateSms } from '#/hooks/use-fieldops'
+import { downloadFile, fieldReportsExportPath, type FieldReport } from '#/lib/api/fieldops'
+import { Button, EmptyState, Field, Loading, Notice, Panel, Pill, Table, errorMessage, filterTone, fmtDate, inputClass, notify, useCanWrite, useDebounced, useIsAdmin } from '#/components/fieldops/ui'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/components/ui/dialog'
+import { ReportForm } from '#/components/fieldops/report/ReportForm'
+import { ReportDialog } from '#/components/fieldops/report/ReportDialog'
+import { REGIONS } from '#/components/fieldops/regions'
 
-export const Route = createFileRoute('/admin/_admin/regions/$id/insight/reports')({
-  component: RouteComponent,
-})
+export const Route = createFileRoute('/admin/_admin/regions/$id/insight/reports')({ component: FieldReportsTab })
 
-interface Report {
-  id: number
-  agentName: string
-  agentAvatar: string
-  region: string
-  reportType: ReportType
-  report: string
-  date: string
-  severity?: ReportSeverity
-  status: ReportStatus
-}
+const shortCode = (id: string) => id.toUpperCase().replace('_', '-').split('-').slice(1).join('-')
 
-// Field-agent reports (alerts/messages submitted from the ground). This is a
-// distinct concept from the system-generated PDF reports under /admin/reports
-// (backend `/rapports/*`) — the backend has no endpoint for these yet, so
-// this stays mock data pending a dedicated "field reports" API.
-const MOCK_REPORTS: Report[] = [
-  { id: 1, agentName: 'Rabe Jean', agentAvatar: 'RJ', region: 'Analamanga', reportType: 'alert', report: '17 nouveaux cas de paludisme dans la commune d\'Ambohidratrimo. Stocks de médicaments insuffisants au CSB.', date: '2025-05-12', severity: 'high', status: 'pending' },
-  { id: 2, agentName: 'Vola Ratsima', agentAvatar: 'VR', region: 'Analamanga', reportType: 'alert', report: 'Vague de chaleur signalée — température dépasse 38°C dans 3 communes. Risque de coup de chaleur pour les enfants.', date: '2025-05-12', severity: 'high', status: 'reviewed' },
-  { id: 3, agentName: 'Tiana Andry', agentAvatar: 'TA', region: 'Analamanga', reportType: 'message', report: 'Campagne de sensibilisation sur l\'hygiène complétée dans 5 fokontany. 240 ménages visités.', date: '2025-05-11', status: 'resolved' },
-  { id: 4, agentName: 'Koto Mamy', agentAvatar: 'KM', region: 'Analamanga', reportType: 'alert', report: 'Pénurie de riz signalée dans le marché de Sabotsy Namehana. Prix a augmenté de 35% en 2 semaines.', date: '2025-05-11', severity: 'medium', status: 'pending' },
-  { id: 5, agentName: 'Niry Solo', agentAvatar: 'NS', region: 'Analamanga', reportType: 'other', report: 'Report mensuel de suivi des indicateurs nutritionnels. 12 enfants en état de malnutrition aiguë identifiés.', date: '2025-05-10', status: 'reviewed' },
-  { id: 6, agentName: 'Hery Rado', agentAvatar: 'HR', region: 'Analamanga', reportType: 'message', report: 'Réunion communautaire tenue à Antehiroka. Les habitants demandent plus d\'agents de terrain.', date: '2025-05-10', status: 'resolved' },
-  { id: 7, agentName: 'Fara Lova', agentAvatar: 'FL', region: 'Analamanga', reportType: 'alert', report: '3 cas suspects de choléra près du fleuve Ikopa. Prélèvements envoyés au laboratoire central.', date: '2025-05-09', severity: 'high', status: 'pending' },
-]
+function FieldReportsTab() {
+  const regionId = Route.useParams().id
+  const admin = useIsAdmin()
+  const canWrite = useCanWrite()
+  const [filterStatus, setFilterStatus] = useState('')
+  const [source, setSource] = useState('')
+  const [review, setReview] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [q, setQ] = useState('')
+  const dq = useDebounced(q)
+  const [agentId, setAgentId] = useState('')
+  const [exporting, setExporting] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [viewing, setViewing] = useState<number | null>(null)
 
-const AVATAR_COLORS = ['#023047', '#206ebb', '#0ea5e9', '#8b5cf6', '#ef4444', '#22c55e', '#f97316']
+  const filters = { region_id: regionId, filter_status: filterStatus || undefined, source: source || undefined, review_status: review || undefined, date_from: from || undefined, date_to: to || undefined, q: dq || undefined, agent_id: agentId ? Number(agentId) : undefined }
+  const reports = useFieldReports({ ...filters, limit: 100 })
+  const agents = useAgents({ region_id: regionId, active: true })
+  const review$ = useReviewFieldReport()
+  const create = useCreateFieldReport()
+  const items: FieldReport[] = reports.data?.items ?? []
+  const count = (s: string) => items.filter((r) => r.filter_status === s).length
 
-function RouteComponent() {
-  const [filter, setFilter] = useState<ReportType | 'all'>('all')
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<string>('all')
-
-  const filtered = MOCK_REPORTS.filter(r => {
-    if (filter !== 'all' && r.reportType !== filter) return false
-    if (statusFilter !== 'all' && r.status !== statusFilter) return false
-    if (search && !r.report.toLowerCase().includes(search.toLowerCase()) && !r.agentName.toLowerCase().includes(search.toLowerCase())) return false
-    return true
-  })
-
-  const counts = {
-    all: MOCK_REPORTS.length,
-    alert: MOCK_REPORTS.filter(r => r.reportType === 'alert').length,
-    message: MOCK_REPORTS.filter(r => r.reportType === 'message').length,
-    other: MOCK_REPORTS.filter(r => r.reportType === 'other').length,
+  const exportCsv = async () => {
+    setExporting(true)
+    try { await downloadFile(fieldReportsExportPath, { ...filters, format: 'csv' }, `field-reports-${regionId}.csv`); notify.success('CSV export ready') } catch (e) { notify.error(errorMessage(e)) } finally { setExporting(false) }
   }
 
   return (
-    <div className="space-y-7 pb-10">
-      {/* Summary stats */}
-      <div className="grid grid-cols-3 gap-5">
-        {(['alert', 'message', 'other'] as ReportType[]).map(type => {
-          const cfg = REPORT_TYPE_CONFIG[type]
-          return (
-            <button
-              key={type}
-              onClick={() => setFilter(filter === type ? 'all' : type)}
-              className="rounded-2xl border p-4 text-left transition-all hover:shadow-sm"
-              style={{
-                backgroundColor: filter === type ? cfg.bg : 'var(--background-white-color)',
-                borderColor: filter === type ? cfg.color : 'var(--stroke-dark)',
-              }}
-            >
-              <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center mb-2"
-                style={{ backgroundColor: `${cfg.color}18`, color: cfg.color }}
-              >
-                {cfg.icon}
-              </div>
-              <p className="text-2xl font-bold" style={{ color: 'var(--texte-extra-black)' }}>{counts[type]}</p>
-              <p className="text-xs" style={{ color: 'var(--texte-gray)' }}>{cfg.label}s</p>
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Filters row */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <div
-          className="flex items-center gap-2 flex-1 min-w-48 px-3 py-2 rounded-xl border"
-          style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}
-        >
-          <Search className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--texte-gray)' }} />
-          <input
-            type="text"
-            placeholder="Search reports or agents..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="flex-1 text-sm bg-transparent outline-none"
-            style={{ color: 'var(--texte-extra-black)' }}
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4" style={{ color: 'var(--texte-gray)' }} />
-          {['all', 'pending', 'reviewed', 'resolved'].map(s => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className="text-xs font-medium px-3 py-1.5 rounded-full border transition-all"
-              style={statusFilter === s
-                ? { backgroundColor: 'var(--primary)', color: 'white', borderColor: 'var(--primary)' }
-                : { backgroundColor: 'transparent', color: 'var(--texte-gray)', borderColor: 'var(--stroke-dark)' }
-              }
-            >
-              {s === 'all' ? 'All' : REPORT_STATUS_CONFIG[s as ReportStatus]?.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Reports list */}
-      <div className="space-y-3">
-        {filtered.length === 0 && (
-          <div className="text-center py-12" style={{ color: 'var(--texte-gray)' }}>
-            <FileText className="w-10 h-10 mx-auto mb-3 opacity-30" />
-            <p className="text-sm">No reports found</p>
+    <div className="space-y-6 pb-10">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {[['Reports in view', reports.data?.total ?? 0, ''], ['Accepted', count('accepted'), 'var(--hs-success-fg)'], ['To review', count('flagged'), 'var(--hs-warning-fg)'], ['Rejected', count('rejected'), 'var(--hs-danger-fg)']].map(([label, value, color]) => (
+          <div key={String(label)} className="hs-card p-4">
+            <p className="text-xs" style={{ color: 'var(--hs-text-3)' }}>{label}</p>
+            <p className="mt-1 text-2xl font-bold" style={{ color: color ? String(color) : 'var(--hs-text)' }}>{value}</p>
           </div>
-        )}
-        {filtered.map((report, i) => (
-          <ReportDetail
-            key={report.id}
-            agentName={report.agentName}
-            agentAvatar={report.agentAvatar}
-            avatarColor={AVATAR_COLORS[i % AVATAR_COLORS.length]}
-            region={report.region}
-            reportType={report.reportType}
-            report={report.report}
-            date={report.date}
-            severity={report.severity}
-            status={report.status}
-          />
         ))}
       </div>
+
+      {admin && <SmsSimulator regionId={regionId} agents={agents.data?.items ?? []} />}
+
+      <Panel
+        title={`Field reports (${reports.data?.total ?? 0})`}
+        actions={
+          <div className="flex gap-2">
+            {canWrite && <Button onClick={() => setCreating(true)}><ClipboardPlus size={14} /> New report</Button>}
+            <Button variant="secondary" loading={exporting} onClick={exportCsv}><Download size={14} /> Export CSV</Button>
+          </div>
+        }
+      >
+        <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-7">
+          <Field label="Filter result"><select className={inputClass} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}><option value="">All</option><option value="accepted">Accepted</option><option value="flagged">To review</option><option value="rejected">Rejected</option></select></Field>
+          <Field label="Source"><select className={inputClass} value={source} onChange={(e) => setSource(e.target.value)}><option value="">All</option><option value="SMS">SMS</option><option value="WEB">Web form</option></select></Field>
+          <Field label="Review"><select className={inputClass} value={review} onChange={(e) => setReview(e.target.value)}><option value="">All</option><option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="resolved">Resolved</option></select></Field>
+          <Field label="Agent"><select className={inputClass} value={agentId} onChange={(e) => setAgentId(e.target.value)}><option value="">All</option>{(agents.data?.items ?? []).map((a) => <option key={a.id} value={a.id}>{a.full_name}</option>)}</select></Field>
+          <Field label="From"><input type="date" className={inputClass} value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+          <Field label="To"><input type="date" className={inputClass} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+          <Field label="Search"><input className={inputClass} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Facility, village, agent" /></Field>
+        </div>
+        {reports.isLoading && <Loading />}
+        {reports.isError && <Notice tone="danger">{errorMessage(reports.error)}</Notice>}
+        {reports.data && items.length === 0 && <EmptyState title="No report matches these filters" hint="Reports arrive by SMS or through the report form." />}
+        {items.length > 0 && (
+          <Table columns={['Period', 'Place', 'Agent', 'Tests', 'Confirmed', 'Severe', 'Deaths', 'Signals', 'Check result', 'Review', '']} minWidth={1100}>
+            {items.map((r) => (
+              <tr key={r.id}>
+                <td>{fmtDate(r.report_date)}<div className="text-[11px]" style={{ color: 'var(--hs-text-3)' }}>Week {r.iso_week}{r.report_type === 'event' ? ' - event' : ''}</div></td>
+                <td>{r.facility ?? r.village ?? '-'}{r.facility && r.village && <div className="text-[11px]" style={{ color: 'var(--hs-text-3)' }}>{r.village}</div>}</td>
+                <td>{r.agent_name ?? r.sender_phone ?? 'Unknown'}<div className="text-[11px]" style={{ color: 'var(--hs-text-3)' }}>{r.source === 'SMS' ? 'SMS' : 'Web form'}</div></td>
+                <td>{r.tests_done ?? '-'}</td>
+                <td>{r.cases_confirmed ?? '-'}</td>
+                <td>{r.severe_cases ?? '-'}</td>
+                <td>{r.deaths ?? '-'}</td>
+                <td>
+                  <div className="flex flex-wrap gap-1">
+                    {r.stockouts.length > 0 && <Pill tone="warning">{r.stockouts.length} stock-out{r.stockouts.length > 1 ? 's' : ''}</Pill>}
+                    {r.cases_listed > 0 && <Pill>{r.cases_listed} case{r.cases_listed > 1 ? 's' : ''}</Pill>}
+                    {r.sam_cases !== null && r.sam_cases > 0 && <Pill tone="danger">{r.sam_cases} SAM</Pill>}
+                  </div>
+                </td>
+                <td><Pill tone={filterTone(r.filter_status)}>{r.filter_status === 'flagged' ? 'to review' : r.filter_status}</Pill>{r.filter_reason && <div className="mt-1 max-w-[220px] text-[11px]" style={{ color: 'var(--hs-text-3)' }}>{r.filter_reason}</div>}</td>
+                <td>
+                  {canWrite ? (
+                    <select aria-label="Review status" className="rounded border bg-transparent px-1.5 py-1 text-xs" value={r.review_status} disabled={review$.isPending} onChange={(e) => review$.mutate({ id: r.id, status: e.target.value })}>
+                      <option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="resolved">Resolved</option>
+                    </select>
+                  ) : r.review_status}
+                </td>
+                <td><Button variant="secondary" size="sm" onClick={() => setViewing(r.id)}>View</Button></td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Panel>
+
+      <ReportDialog id={viewing} onClose={() => setViewing(null)} />
+
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent className="max-h-[92vh] max-w-6xl overflow-y-auto">
+          <DialogHeader><DialogTitle>New field report</DialogTitle><DialogDescription>Use this form when a report did not arrive by SMS. The same automatic checks apply.</DialogDescription></DialogHeader>
+          <ReportForm regionId={regionId} agents={agents.data?.items ?? []} onSubmit={(body) => create.mutateAsync(body)} onSubmitted={(r) => { if (r.filter_status !== 'rejected') { notify.success('Report recorded'); setCreating(false) } }} />
+        </DialogContent>
+      </Dialog>
     </div>
+  )
+}
+
+function SmsSimulator({ regionId, agents }: { regionId: string; agents: Array<{ id: number; full_name: string; phone?: string }> }) {
+  const [phone, setPhone] = useState('')
+  const [text, setText] = useState(`${shortCode(regionId)} 12 40 1`)
+  const [reply, setReply] = useState(false)
+  const sim = useSimulateSms()
+  const name = REGIONS.find((r) => r.id === regionId)?.name ?? regionId
+  return (
+    <Panel title="Incoming SMS simulator (administrators)">
+      <p className="mb-4 text-xs" style={{ color: 'var(--hs-text-3)' }}>
+        Reproduces what happens when an agent texts a report: the message is parsed, checked and stored. Format: REGION CASES TESTS DEATHS, for example &quot;{shortCode(regionId)} 12 40 1&quot; for {name}.
+      </p>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <Field label="Sender phone"><input list="agent-phones" className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="034 12 345 67" /></Field>
+        <datalist id="agent-phones">{agents.filter((a) => a.phone).map((a) => <option key={a.id} value={a.phone}>{a.full_name}</option>)}</datalist>
+        <Field label="Message"><input className={inputClass} value={text} onChange={(e) => setText(e.target.value)} /></Field>
+        <label className="flex items-end gap-2 pb-2 text-xs" style={{ color: 'var(--hs-text-3)' }}><input type="checkbox" checked={reply} onChange={(e) => setReply(e.target.checked)} /> Send the acknowledgement SMS</label>
+      </div>
+      {sim.isError && <div className="mt-3"><Notice tone="danger">{errorMessage(sim.error)}</Notice></div>}
+      {sim.data && (
+        <div className="mt-3 space-y-2">
+          <Notice tone={sim.data.result.filter_status === 'accepted' ? 'success' : sim.data.result.filter_status === 'flagged' ? 'warning' : 'danger'}>
+            Decision: {sim.data.result.filter_status}{sim.data.result.filter_reason ? ` - ${sim.data.result.filter_reason}` : ''}
+          </Notice>
+          {sim.data.reply_text && <p className="text-xs" style={{ color: 'var(--hs-text-3)' }}>Reply to the agent: {sim.data.reply_text}{reply ? (sim.data.reply_sent ? ' (sent)' : ' (not sent)') : ''}</p>}
+        </div>
+      )}
+      <div className="mt-4"><Button onClick={() => sim.mutate({ phone, text, send_reply: reply })} loading={sim.isPending} disabled={phone.length < 9 || text.trim().length === 0}>Process message</Button></div>
+    </Panel>
   )
 }

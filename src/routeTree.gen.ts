@@ -10,51 +10,39 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthSigninRouteImport } from './routes/auth/signin'
-import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
-import { Route as AuthRegisterRouteImport } from './routes/auth/register'
-import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as AdminAdminRouteImport } from './routes/admin/_admin'
-import { Route as AdminAdminWeatherIndexRouteImport } from './routes/admin/_admin/weather/index'
-import { Route as AdminAdminUsersIndexRouteImport } from './routes/admin/_admin/users/index'
-import { Route as AdminAdminStocksIndexRouteImport } from './routes/admin/_admin/stocks/index'
-import { Route as AdminAdminReportsIndexRouteImport } from './routes/admin/_admin/reports/index'
-import { Route as AdminAdminRegionsIndexRouteImport } from './routes/admin/_admin/regions/index'
-import { Route as AdminAdminRecipesIndexRouteImport } from './routes/admin/_admin/recipes/index'
-import { Route as AdminAdminProfileIndexRouteImport } from './routes/admin/_admin/profile/index'
-import { Route as AdminAdminModelsIndexRouteImport } from './routes/admin/_admin/models/index'
+import { Route as AuthAgentSignupRouteImport } from './routes/auth/agent-signup'
+import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
+import { Route as AuthRegisterRouteImport } from './routes/auth/register'
+import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
+import { Route as AuthSigninRouteImport } from './routes/auth/signin'
+import { Route as AdminAdminAgentIndexRouteImport } from './routes/admin/_admin/agent/index'
+import { Route as AdminAdminAgentAlertsRouteImport } from './routes/admin/_admin/agent/alerts'
+import { Route as AdminAdminAgentRecipesRouteImport } from './routes/admin/_admin/agent/recipes'
+import { Route as AdminAdminAgentReportRouteImport } from './routes/admin/_admin/agent/report'
+import { Route as AdminAdminAgentReportsRouteImport } from './routes/admin/_admin/agent/reports'
+import { Route as AdminAdminAlertsIndexRouteImport } from './routes/admin/_admin/alerts/index'
 import { Route as AdminAdminDashboardIndexRouteImport } from './routes/admin/_admin/dashboard/index'
+import { Route as AdminAdminModelsIndexRouteImport } from './routes/admin/_admin/models/index'
+import { Route as AdminAdminProfileIndexRouteImport } from './routes/admin/_admin/profile/index'
+import { Route as AdminAdminRecipesIndexRouteImport } from './routes/admin/_admin/recipes/index'
+import { Route as AdminAdminRecipesCatalogueRouteImport } from './routes/admin/_admin/recipes/catalogue'
+import { Route as AdminAdminRegionsIndexRouteImport } from './routes/admin/_admin/regions/index'
+import { Route as AdminAdminReportsIndexRouteImport } from './routes/admin/_admin/reports/index'
+import { Route as AdminAdminStocksIndexRouteImport } from './routes/admin/_admin/stocks/index'
+import { Route as AdminAdminUsersIndexRouteImport } from './routes/admin/_admin/users/index'
 import { Route as AdminAdminUsersCreateRouteImport } from './routes/admin/_admin/users/create'
+import { Route as AdminAdminWeatherIndexRouteImport } from './routes/admin/_admin/weather/index'
 import { Route as AdminAdminRegionsIdInsightRouteImport } from './routes/admin/_admin/regions/$id/insight'
-import { Route as AdminAdminRegionsIdInsightScenarioRouteImport } from './routes/admin/_admin/regions/$id/insight/scenario'
-import { Route as AdminAdminRegionsIdInsightReportsRouteImport } from './routes/admin/_admin/regions/$id/insight/reports'
-import { Route as AdminAdminRegionsIdInsightHistoryRouteImport } from './routes/admin/_admin/regions/$id/insight/history'
-import { Route as AdminAdminRegionsIdInsightAiRouteImport } from './routes/admin/_admin/regions/$id/insight/ai'
 import { Route as AdminAdminRegionsIdInsightAgentsRouteImport } from './routes/admin/_admin/regions/$id/insight/agents'
+import { Route as AdminAdminRegionsIdInsightAiRouteImport } from './routes/admin/_admin/regions/$id/insight/ai'
+import { Route as AdminAdminRegionsIdInsightHistoryRouteImport } from './routes/admin/_admin/regions/$id/insight/history'
+import { Route as AdminAdminRegionsIdInsightRecipesRouteImport } from './routes/admin/_admin/regions/$id/insight/recipes'
+import { Route as AdminAdminRegionsIdInsightReportsRouteImport } from './routes/admin/_admin/regions/$id/insight/reports'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthSigninRoute = AuthSigninRouteImport.update({
-  id: '/auth/signin',
-  path: '/auth/signin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
-  id: '/auth/reset-password',
-  path: '/auth/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRegisterRoute = AuthRegisterRouteImport.update({
-  id: '/auth/register',
-  path: '/auth/register',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
-  id: '/auth/forgot-password',
-  path: '/auth/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAdminRoute = AdminAdminRouteImport.update({
@@ -62,44 +50,59 @@ const AdminAdminRoute = AdminAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminAdminWeatherIndexRoute = AdminAdminWeatherIndexRouteImport.update({
-  id: '/weather/',
-  path: '/weather/',
+const AuthAgentSignupRoute = AuthAgentSignupRouteImport.update({
+  id: '/auth/agent-signup',
+  path: '/auth/agent-signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
+  id: '/auth/forgot-password',
+  path: '/auth/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRegisterRoute = AuthRegisterRouteImport.update({
+  id: '/auth/register',
+  path: '/auth/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
+  id: '/auth/reset-password',
+  path: '/auth/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthSigninRoute = AuthSigninRouteImport.update({
+  id: '/auth/signin',
+  path: '/auth/signin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAdminAgentIndexRoute = AdminAdminAgentIndexRouteImport.update({
+  id: '/agent/',
+  path: '/agent/',
   getParentRoute: () => AdminAdminRoute,
 } as any)
-const AdminAdminUsersIndexRoute = AdminAdminUsersIndexRouteImport.update({
-  id: '/users/',
-  path: '/users/',
+const AdminAdminAgentAlertsRoute = AdminAdminAgentAlertsRouteImport.update({
+  id: '/agent/alerts',
+  path: '/agent/alerts',
   getParentRoute: () => AdminAdminRoute,
 } as any)
-const AdminAdminStocksIndexRoute = AdminAdminStocksIndexRouteImport.update({
-  id: '/stocks/',
-  path: '/stocks/',
+const AdminAdminAgentRecipesRoute = AdminAdminAgentRecipesRouteImport.update({
+  id: '/agent/recipes',
+  path: '/agent/recipes',
   getParentRoute: () => AdminAdminRoute,
 } as any)
-const AdminAdminReportsIndexRoute = AdminAdminReportsIndexRouteImport.update({
-  id: '/reports/',
-  path: '/reports/',
+const AdminAdminAgentReportRoute = AdminAdminAgentReportRouteImport.update({
+  id: '/agent/report',
+  path: '/agent/report',
   getParentRoute: () => AdminAdminRoute,
 } as any)
-const AdminAdminRegionsIndexRoute = AdminAdminRegionsIndexRouteImport.update({
-  id: '/regions/',
-  path: '/regions/',
+const AdminAdminAgentReportsRoute = AdminAdminAgentReportsRouteImport.update({
+  id: '/agent/reports',
+  path: '/agent/reports',
   getParentRoute: () => AdminAdminRoute,
 } as any)
-const AdminAdminRecipesIndexRoute = AdminAdminRecipesIndexRouteImport.update({
-  id: '/recipes/',
-  path: '/recipes/',
-  getParentRoute: () => AdminAdminRoute,
-} as any)
-const AdminAdminProfileIndexRoute = AdminAdminProfileIndexRouteImport.update({
-  id: '/profile/',
-  path: '/profile/',
-  getParentRoute: () => AdminAdminRoute,
-} as any)
-const AdminAdminModelsIndexRoute = AdminAdminModelsIndexRouteImport.update({
-  id: '/models/',
-  path: '/models/',
+const AdminAdminAlertsIndexRoute = AdminAdminAlertsIndexRouteImport.update({
+  id: '/alerts/',
+  path: '/alerts/',
   getParentRoute: () => AdminAdminRoute,
 } as any)
 const AdminAdminDashboardIndexRoute =
@@ -108,9 +111,55 @@ const AdminAdminDashboardIndexRoute =
     path: '/dashboard/',
     getParentRoute: () => AdminAdminRoute,
   } as any)
+const AdminAdminModelsIndexRoute = AdminAdminModelsIndexRouteImport.update({
+  id: '/models/',
+  path: '/models/',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
+const AdminAdminProfileIndexRoute = AdminAdminProfileIndexRouteImport.update({
+  id: '/profile/',
+  path: '/profile/',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
+const AdminAdminRecipesIndexRoute = AdminAdminRecipesIndexRouteImport.update({
+  id: '/recipes/',
+  path: '/recipes/',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
+const AdminAdminRecipesCatalogueRoute =
+  AdminAdminRecipesCatalogueRouteImport.update({
+    id: '/recipes/catalogue',
+    path: '/recipes/catalogue',
+    getParentRoute: () => AdminAdminRoute,
+  } as any)
+const AdminAdminRegionsIndexRoute = AdminAdminRegionsIndexRouteImport.update({
+  id: '/regions/',
+  path: '/regions/',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
+const AdminAdminReportsIndexRoute = AdminAdminReportsIndexRouteImport.update({
+  id: '/reports/',
+  path: '/reports/',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
+const AdminAdminStocksIndexRoute = AdminAdminStocksIndexRouteImport.update({
+  id: '/stocks/',
+  path: '/stocks/',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
+const AdminAdminUsersIndexRoute = AdminAdminUsersIndexRouteImport.update({
+  id: '/users/',
+  path: '/users/',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
 const AdminAdminUsersCreateRoute = AdminAdminUsersCreateRouteImport.update({
   id: '/users/create',
   path: '/users/create',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
+const AdminAdminWeatherIndexRoute = AdminAdminWeatherIndexRouteImport.update({
+  id: '/weather/',
+  path: '/weather/',
   getParentRoute: () => AdminAdminRoute,
 } as any)
 const AdminAdminRegionsIdInsightRoute =
@@ -119,22 +168,10 @@ const AdminAdminRegionsIdInsightRoute =
     path: '/regions/$id/insight',
     getParentRoute: () => AdminAdminRoute,
   } as any)
-const AdminAdminRegionsIdInsightScenarioRoute =
-  AdminAdminRegionsIdInsightScenarioRouteImport.update({
-    id: '/scenario',
-    path: '/scenario',
-    getParentRoute: () => AdminAdminRegionsIdInsightRoute,
-  } as any)
-const AdminAdminRegionsIdInsightReportsRoute =
-  AdminAdminRegionsIdInsightReportsRouteImport.update({
-    id: '/reports',
-    path: '/reports',
-    getParentRoute: () => AdminAdminRegionsIdInsightRoute,
-  } as any)
-const AdminAdminRegionsIdInsightHistoryRoute =
-  AdminAdminRegionsIdInsightHistoryRouteImport.update({
-    id: '/history',
-    path: '/history',
+const AdminAdminRegionsIdInsightAgentsRoute =
+  AdminAdminRegionsIdInsightAgentsRouteImport.update({
+    id: '/agents',
+    path: '/agents',
     getParentRoute: () => AdminAdminRegionsIdInsightRoute,
   } as any)
 const AdminAdminRegionsIdInsightAiRoute =
@@ -143,21 +180,41 @@ const AdminAdminRegionsIdInsightAiRoute =
     path: '/ai',
     getParentRoute: () => AdminAdminRegionsIdInsightRoute,
   } as any)
-const AdminAdminRegionsIdInsightAgentsRoute =
-  AdminAdminRegionsIdInsightAgentsRouteImport.update({
-    id: '/agents',
-    path: '/agents',
+const AdminAdminRegionsIdInsightHistoryRoute =
+  AdminAdminRegionsIdInsightHistoryRouteImport.update({
+    id: '/history',
+    path: '/history',
+    getParentRoute: () => AdminAdminRegionsIdInsightRoute,
+  } as any)
+const AdminAdminRegionsIdInsightRecipesRoute =
+  AdminAdminRegionsIdInsightRecipesRouteImport.update({
+    id: '/recipes',
+    path: '/recipes',
+    getParentRoute: () => AdminAdminRegionsIdInsightRoute,
+  } as any)
+const AdminAdminRegionsIdInsightReportsRoute =
+  AdminAdminRegionsIdInsightReportsRouteImport.update({
+    id: '/reports',
+    path: '/reports',
     getParentRoute: () => AdminAdminRegionsIdInsightRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminAdminRouteWithChildren
+  '/auth/agent-signup': typeof AuthAgentSignupRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signin': typeof AuthSigninRoute
+  '/admin/agent/alerts': typeof AdminAdminAgentAlertsRoute
+  '/admin/agent/recipes': typeof AdminAdminAgentRecipesRoute
+  '/admin/agent/report': typeof AdminAdminAgentReportRoute
+  '/admin/agent/reports': typeof AdminAdminAgentReportsRoute
+  '/admin/recipes/catalogue': typeof AdminAdminRecipesCatalogueRoute
   '/admin/users/create': typeof AdminAdminUsersCreateRoute
+  '/admin/agent/': typeof AdminAdminAgentIndexRoute
+  '/admin/alerts/': typeof AdminAdminAlertsIndexRoute
   '/admin/dashboard/': typeof AdminAdminDashboardIndexRoute
   '/admin/models/': typeof AdminAdminModelsIndexRoute
   '/admin/profile/': typeof AdminAdminProfileIndexRoute
@@ -171,17 +228,25 @@ export interface FileRoutesByFullPath {
   '/admin/regions/$id/insight/agents': typeof AdminAdminRegionsIdInsightAgentsRoute
   '/admin/regions/$id/insight/ai': typeof AdminAdminRegionsIdInsightAiRoute
   '/admin/regions/$id/insight/history': typeof AdminAdminRegionsIdInsightHistoryRoute
+  '/admin/regions/$id/insight/recipes': typeof AdminAdminRegionsIdInsightRecipesRoute
   '/admin/regions/$id/insight/reports': typeof AdminAdminRegionsIdInsightReportsRoute
-  '/admin/regions/$id/insight/scenario': typeof AdminAdminRegionsIdInsightScenarioRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminAdminRouteWithChildren
+  '/auth/agent-signup': typeof AuthAgentSignupRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signin': typeof AuthSigninRoute
+  '/admin/agent/alerts': typeof AdminAdminAgentAlertsRoute
+  '/admin/agent/recipes': typeof AdminAdminAgentRecipesRoute
+  '/admin/agent/report': typeof AdminAdminAgentReportRoute
+  '/admin/agent/reports': typeof AdminAdminAgentReportsRoute
+  '/admin/recipes/catalogue': typeof AdminAdminRecipesCatalogueRoute
   '/admin/users/create': typeof AdminAdminUsersCreateRoute
+  '/admin/agent': typeof AdminAdminAgentIndexRoute
+  '/admin/alerts': typeof AdminAdminAlertsIndexRoute
   '/admin/dashboard': typeof AdminAdminDashboardIndexRoute
   '/admin/models': typeof AdminAdminModelsIndexRoute
   '/admin/profile': typeof AdminAdminProfileIndexRoute
@@ -195,18 +260,26 @@ export interface FileRoutesByTo {
   '/admin/regions/$id/insight/agents': typeof AdminAdminRegionsIdInsightAgentsRoute
   '/admin/regions/$id/insight/ai': typeof AdminAdminRegionsIdInsightAiRoute
   '/admin/regions/$id/insight/history': typeof AdminAdminRegionsIdInsightHistoryRoute
+  '/admin/regions/$id/insight/recipes': typeof AdminAdminRegionsIdInsightRecipesRoute
   '/admin/regions/$id/insight/reports': typeof AdminAdminRegionsIdInsightReportsRoute
-  '/admin/regions/$id/insight/scenario': typeof AdminAdminRegionsIdInsightScenarioRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin/_admin': typeof AdminAdminRouteWithChildren
+  '/auth/agent-signup': typeof AuthAgentSignupRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signin': typeof AuthSigninRoute
+  '/admin/_admin/agent/alerts': typeof AdminAdminAgentAlertsRoute
+  '/admin/_admin/agent/recipes': typeof AdminAdminAgentRecipesRoute
+  '/admin/_admin/agent/report': typeof AdminAdminAgentReportRoute
+  '/admin/_admin/agent/reports': typeof AdminAdminAgentReportsRoute
+  '/admin/_admin/recipes/catalogue': typeof AdminAdminRecipesCatalogueRoute
   '/admin/_admin/users/create': typeof AdminAdminUsersCreateRoute
+  '/admin/_admin/agent/': typeof AdminAdminAgentIndexRoute
+  '/admin/_admin/alerts/': typeof AdminAdminAlertsIndexRoute
   '/admin/_admin/dashboard/': typeof AdminAdminDashboardIndexRoute
   '/admin/_admin/models/': typeof AdminAdminModelsIndexRoute
   '/admin/_admin/profile/': typeof AdminAdminProfileIndexRoute
@@ -220,19 +293,27 @@ export interface FileRoutesById {
   '/admin/_admin/regions/$id/insight/agents': typeof AdminAdminRegionsIdInsightAgentsRoute
   '/admin/_admin/regions/$id/insight/ai': typeof AdminAdminRegionsIdInsightAiRoute
   '/admin/_admin/regions/$id/insight/history': typeof AdminAdminRegionsIdInsightHistoryRoute
+  '/admin/_admin/regions/$id/insight/recipes': typeof AdminAdminRegionsIdInsightRecipesRoute
   '/admin/_admin/regions/$id/insight/reports': typeof AdminAdminRegionsIdInsightReportsRoute
-  '/admin/_admin/regions/$id/insight/scenario': typeof AdminAdminRegionsIdInsightScenarioRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/admin'
+    | '/auth/agent-signup'
     | '/auth/forgot-password'
     | '/auth/register'
     | '/auth/reset-password'
     | '/auth/signin'
+    | '/admin/agent/alerts'
+    | '/admin/agent/recipes'
+    | '/admin/agent/report'
+    | '/admin/agent/reports'
+    | '/admin/recipes/catalogue'
     | '/admin/users/create'
+    | '/admin/agent/'
+    | '/admin/alerts/'
     | '/admin/dashboard/'
     | '/admin/models/'
     | '/admin/profile/'
@@ -246,17 +327,25 @@ export interface FileRouteTypes {
     | '/admin/regions/$id/insight/agents'
     | '/admin/regions/$id/insight/ai'
     | '/admin/regions/$id/insight/history'
+    | '/admin/regions/$id/insight/recipes'
     | '/admin/regions/$id/insight/reports'
-    | '/admin/regions/$id/insight/scenario'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
+    | '/auth/agent-signup'
     | '/auth/forgot-password'
     | '/auth/register'
     | '/auth/reset-password'
     | '/auth/signin'
+    | '/admin/agent/alerts'
+    | '/admin/agent/recipes'
+    | '/admin/agent/report'
+    | '/admin/agent/reports'
+    | '/admin/recipes/catalogue'
     | '/admin/users/create'
+    | '/admin/agent'
+    | '/admin/alerts'
     | '/admin/dashboard'
     | '/admin/models'
     | '/admin/profile'
@@ -270,17 +359,25 @@ export interface FileRouteTypes {
     | '/admin/regions/$id/insight/agents'
     | '/admin/regions/$id/insight/ai'
     | '/admin/regions/$id/insight/history'
+    | '/admin/regions/$id/insight/recipes'
     | '/admin/regions/$id/insight/reports'
-    | '/admin/regions/$id/insight/scenario'
   id:
     | '__root__'
     | '/'
     | '/admin/_admin'
+    | '/auth/agent-signup'
     | '/auth/forgot-password'
     | '/auth/register'
     | '/auth/reset-password'
     | '/auth/signin'
+    | '/admin/_admin/agent/alerts'
+    | '/admin/_admin/agent/recipes'
+    | '/admin/_admin/agent/report'
+    | '/admin/_admin/agent/reports'
+    | '/admin/_admin/recipes/catalogue'
     | '/admin/_admin/users/create'
+    | '/admin/_admin/agent/'
+    | '/admin/_admin/alerts/'
     | '/admin/_admin/dashboard/'
     | '/admin/_admin/models/'
     | '/admin/_admin/profile/'
@@ -294,13 +391,14 @@ export interface FileRouteTypes {
     | '/admin/_admin/regions/$id/insight/agents'
     | '/admin/_admin/regions/$id/insight/ai'
     | '/admin/_admin/regions/$id/insight/history'
+    | '/admin/_admin/regions/$id/insight/recipes'
     | '/admin/_admin/regions/$id/insight/reports'
-    | '/admin/_admin/regions/$id/insight/scenario'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminAdminRoute: typeof AdminAdminRouteWithChildren
+  AuthAgentSignupRoute: typeof AuthAgentSignupRoute
   AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
   AuthRegisterRoute: typeof AuthRegisterRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
@@ -316,25 +414,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/auth/signin': {
-      id: '/auth/signin'
-      path: '/auth/signin'
-      fullPath: '/auth/signin'
-      preLoaderRoute: typeof AuthSigninRouteImport
+    '/admin/_admin': {
+      id: '/admin/_admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/auth/reset-password': {
-      id: '/auth/reset-password'
-      path: '/auth/reset-password'
-      fullPath: '/auth/reset-password'
-      preLoaderRoute: typeof AuthResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth/register': {
-      id: '/auth/register'
-      path: '/auth/register'
-      fullPath: '/auth/register'
-      preLoaderRoute: typeof AuthRegisterRouteImport
+    '/auth/agent-signup': {
+      id: '/auth/agent-signup'
+      path: '/auth/agent-signup'
+      fullPath: '/auth/agent-signup'
+      preLoaderRoute: typeof AuthAgentSignupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/forgot-password': {
@@ -344,67 +435,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/_admin': {
-      id: '/admin/_admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminAdminRouteImport
+    '/auth/register': {
+      id: '/auth/register'
+      path: '/auth/register'
+      fullPath: '/auth/register'
+      preLoaderRoute: typeof AuthRegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/_admin/weather/': {
-      id: '/admin/_admin/weather/'
-      path: '/weather'
-      fullPath: '/admin/weather/'
-      preLoaderRoute: typeof AdminAdminWeatherIndexRouteImport
+    '/auth/reset-password': {
+      id: '/auth/reset-password'
+      path: '/auth/reset-password'
+      fullPath: '/auth/reset-password'
+      preLoaderRoute: typeof AuthResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/signin': {
+      id: '/auth/signin'
+      path: '/auth/signin'
+      fullPath: '/auth/signin'
+      preLoaderRoute: typeof AuthSigninRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/_admin/agent/': {
+      id: '/admin/_admin/agent/'
+      path: '/agent'
+      fullPath: '/admin/agent/'
+      preLoaderRoute: typeof AdminAdminAgentIndexRouteImport
       parentRoute: typeof AdminAdminRoute
     }
-    '/admin/_admin/users/': {
-      id: '/admin/_admin/users/'
-      path: '/users'
-      fullPath: '/admin/users/'
-      preLoaderRoute: typeof AdminAdminUsersIndexRouteImport
+    '/admin/_admin/agent/alerts': {
+      id: '/admin/_admin/agent/alerts'
+      path: '/agent/alerts'
+      fullPath: '/admin/agent/alerts'
+      preLoaderRoute: typeof AdminAdminAgentAlertsRouteImport
       parentRoute: typeof AdminAdminRoute
     }
-    '/admin/_admin/stocks/': {
-      id: '/admin/_admin/stocks/'
-      path: '/stocks'
-      fullPath: '/admin/stocks/'
-      preLoaderRoute: typeof AdminAdminStocksIndexRouteImport
+    '/admin/_admin/agent/recipes': {
+      id: '/admin/_admin/agent/recipes'
+      path: '/agent/recipes'
+      fullPath: '/admin/agent/recipes'
+      preLoaderRoute: typeof AdminAdminAgentRecipesRouteImport
       parentRoute: typeof AdminAdminRoute
     }
-    '/admin/_admin/reports/': {
-      id: '/admin/_admin/reports/'
-      path: '/reports'
-      fullPath: '/admin/reports/'
-      preLoaderRoute: typeof AdminAdminReportsIndexRouteImport
+    '/admin/_admin/agent/report': {
+      id: '/admin/_admin/agent/report'
+      path: '/agent/report'
+      fullPath: '/admin/agent/report'
+      preLoaderRoute: typeof AdminAdminAgentReportRouteImport
       parentRoute: typeof AdminAdminRoute
     }
-    '/admin/_admin/regions/': {
-      id: '/admin/_admin/regions/'
-      path: '/regions'
-      fullPath: '/admin/regions/'
-      preLoaderRoute: typeof AdminAdminRegionsIndexRouteImport
+    '/admin/_admin/agent/reports': {
+      id: '/admin/_admin/agent/reports'
+      path: '/agent/reports'
+      fullPath: '/admin/agent/reports'
+      preLoaderRoute: typeof AdminAdminAgentReportsRouteImport
       parentRoute: typeof AdminAdminRoute
     }
-    '/admin/_admin/recipes/': {
-      id: '/admin/_admin/recipes/'
-      path: '/recipes'
-      fullPath: '/admin/recipes/'
-      preLoaderRoute: typeof AdminAdminRecipesIndexRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
-    '/admin/_admin/profile/': {
-      id: '/admin/_admin/profile/'
-      path: '/profile'
-      fullPath: '/admin/profile/'
-      preLoaderRoute: typeof AdminAdminProfileIndexRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
-    '/admin/_admin/models/': {
-      id: '/admin/_admin/models/'
-      path: '/models'
-      fullPath: '/admin/models/'
-      preLoaderRoute: typeof AdminAdminModelsIndexRouteImport
+    '/admin/_admin/alerts/': {
+      id: '/admin/_admin/alerts/'
+      path: '/alerts'
+      fullPath: '/admin/alerts/'
+      preLoaderRoute: typeof AdminAdminAlertsIndexRouteImport
       parentRoute: typeof AdminAdminRoute
     }
     '/admin/_admin/dashboard/': {
@@ -414,11 +505,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminDashboardIndexRouteImport
       parentRoute: typeof AdminAdminRoute
     }
+    '/admin/_admin/models/': {
+      id: '/admin/_admin/models/'
+      path: '/models'
+      fullPath: '/admin/models/'
+      preLoaderRoute: typeof AdminAdminModelsIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/profile/': {
+      id: '/admin/_admin/profile/'
+      path: '/profile'
+      fullPath: '/admin/profile/'
+      preLoaderRoute: typeof AdminAdminProfileIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/recipes/': {
+      id: '/admin/_admin/recipes/'
+      path: '/recipes'
+      fullPath: '/admin/recipes/'
+      preLoaderRoute: typeof AdminAdminRecipesIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/recipes/catalogue': {
+      id: '/admin/_admin/recipes/catalogue'
+      path: '/recipes/catalogue'
+      fullPath: '/admin/recipes/catalogue'
+      preLoaderRoute: typeof AdminAdminRecipesCatalogueRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/regions/': {
+      id: '/admin/_admin/regions/'
+      path: '/regions'
+      fullPath: '/admin/regions/'
+      preLoaderRoute: typeof AdminAdminRegionsIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/reports/': {
+      id: '/admin/_admin/reports/'
+      path: '/reports'
+      fullPath: '/admin/reports/'
+      preLoaderRoute: typeof AdminAdminReportsIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/stocks/': {
+      id: '/admin/_admin/stocks/'
+      path: '/stocks'
+      fullPath: '/admin/stocks/'
+      preLoaderRoute: typeof AdminAdminStocksIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/users/': {
+      id: '/admin/_admin/users/'
+      path: '/users'
+      fullPath: '/admin/users/'
+      preLoaderRoute: typeof AdminAdminUsersIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
     '/admin/_admin/users/create': {
       id: '/admin/_admin/users/create'
       path: '/users/create'
       fullPath: '/admin/users/create'
       preLoaderRoute: typeof AdminAdminUsersCreateRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/weather/': {
+      id: '/admin/_admin/weather/'
+      path: '/weather'
+      fullPath: '/admin/weather/'
+      preLoaderRoute: typeof AdminAdminWeatherIndexRouteImport
       parentRoute: typeof AdminAdminRoute
     }
     '/admin/_admin/regions/$id/insight': {
@@ -428,25 +582,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminRegionsIdInsightRouteImport
       parentRoute: typeof AdminAdminRoute
     }
-    '/admin/_admin/regions/$id/insight/scenario': {
-      id: '/admin/_admin/regions/$id/insight/scenario'
-      path: '/scenario'
-      fullPath: '/admin/regions/$id/insight/scenario'
-      preLoaderRoute: typeof AdminAdminRegionsIdInsightScenarioRouteImport
-      parentRoute: typeof AdminAdminRegionsIdInsightRoute
-    }
-    '/admin/_admin/regions/$id/insight/reports': {
-      id: '/admin/_admin/regions/$id/insight/reports'
-      path: '/reports'
-      fullPath: '/admin/regions/$id/insight/reports'
-      preLoaderRoute: typeof AdminAdminRegionsIdInsightReportsRouteImport
-      parentRoute: typeof AdminAdminRegionsIdInsightRoute
-    }
-    '/admin/_admin/regions/$id/insight/history': {
-      id: '/admin/_admin/regions/$id/insight/history'
-      path: '/history'
-      fullPath: '/admin/regions/$id/insight/history'
-      preLoaderRoute: typeof AdminAdminRegionsIdInsightHistoryRouteImport
+    '/admin/_admin/regions/$id/insight/agents': {
+      id: '/admin/_admin/regions/$id/insight/agents'
+      path: '/agents'
+      fullPath: '/admin/regions/$id/insight/agents'
+      preLoaderRoute: typeof AdminAdminRegionsIdInsightAgentsRouteImport
       parentRoute: typeof AdminAdminRegionsIdInsightRoute
     }
     '/admin/_admin/regions/$id/insight/ai': {
@@ -456,11 +596,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminRegionsIdInsightAiRouteImport
       parentRoute: typeof AdminAdminRegionsIdInsightRoute
     }
-    '/admin/_admin/regions/$id/insight/agents': {
-      id: '/admin/_admin/regions/$id/insight/agents'
-      path: '/agents'
-      fullPath: '/admin/regions/$id/insight/agents'
-      preLoaderRoute: typeof AdminAdminRegionsIdInsightAgentsRouteImport
+    '/admin/_admin/regions/$id/insight/history': {
+      id: '/admin/_admin/regions/$id/insight/history'
+      path: '/history'
+      fullPath: '/admin/regions/$id/insight/history'
+      preLoaderRoute: typeof AdminAdminRegionsIdInsightHistoryRouteImport
+      parentRoute: typeof AdminAdminRegionsIdInsightRoute
+    }
+    '/admin/_admin/regions/$id/insight/recipes': {
+      id: '/admin/_admin/regions/$id/insight/recipes'
+      path: '/recipes'
+      fullPath: '/admin/regions/$id/insight/recipes'
+      preLoaderRoute: typeof AdminAdminRegionsIdInsightRecipesRouteImport
+      parentRoute: typeof AdminAdminRegionsIdInsightRoute
+    }
+    '/admin/_admin/regions/$id/insight/reports': {
+      id: '/admin/_admin/regions/$id/insight/reports'
+      path: '/reports'
+      fullPath: '/admin/regions/$id/insight/reports'
+      preLoaderRoute: typeof AdminAdminRegionsIdInsightReportsRouteImport
       parentRoute: typeof AdminAdminRegionsIdInsightRoute
     }
   }
@@ -470,8 +624,8 @@ interface AdminAdminRegionsIdInsightRouteChildren {
   AdminAdminRegionsIdInsightAgentsRoute: typeof AdminAdminRegionsIdInsightAgentsRoute
   AdminAdminRegionsIdInsightAiRoute: typeof AdminAdminRegionsIdInsightAiRoute
   AdminAdminRegionsIdInsightHistoryRoute: typeof AdminAdminRegionsIdInsightHistoryRoute
+  AdminAdminRegionsIdInsightRecipesRoute: typeof AdminAdminRegionsIdInsightRecipesRoute
   AdminAdminRegionsIdInsightReportsRoute: typeof AdminAdminRegionsIdInsightReportsRoute
-  AdminAdminRegionsIdInsightScenarioRoute: typeof AdminAdminRegionsIdInsightScenarioRoute
 }
 
 const AdminAdminRegionsIdInsightRouteChildren: AdminAdminRegionsIdInsightRouteChildren =
@@ -481,10 +635,10 @@ const AdminAdminRegionsIdInsightRouteChildren: AdminAdminRegionsIdInsightRouteCh
     AdminAdminRegionsIdInsightAiRoute: AdminAdminRegionsIdInsightAiRoute,
     AdminAdminRegionsIdInsightHistoryRoute:
       AdminAdminRegionsIdInsightHistoryRoute,
+    AdminAdminRegionsIdInsightRecipesRoute:
+      AdminAdminRegionsIdInsightRecipesRoute,
     AdminAdminRegionsIdInsightReportsRoute:
       AdminAdminRegionsIdInsightReportsRoute,
-    AdminAdminRegionsIdInsightScenarioRoute:
-      AdminAdminRegionsIdInsightScenarioRoute,
   }
 
 const AdminAdminRegionsIdInsightRouteWithChildren =
@@ -493,7 +647,14 @@ const AdminAdminRegionsIdInsightRouteWithChildren =
   )
 
 interface AdminAdminRouteChildren {
+  AdminAdminAgentAlertsRoute: typeof AdminAdminAgentAlertsRoute
+  AdminAdminAgentRecipesRoute: typeof AdminAdminAgentRecipesRoute
+  AdminAdminAgentReportRoute: typeof AdminAdminAgentReportRoute
+  AdminAdminAgentReportsRoute: typeof AdminAdminAgentReportsRoute
+  AdminAdminRecipesCatalogueRoute: typeof AdminAdminRecipesCatalogueRoute
   AdminAdminUsersCreateRoute: typeof AdminAdminUsersCreateRoute
+  AdminAdminAgentIndexRoute: typeof AdminAdminAgentIndexRoute
+  AdminAdminAlertsIndexRoute: typeof AdminAdminAlertsIndexRoute
   AdminAdminDashboardIndexRoute: typeof AdminAdminDashboardIndexRoute
   AdminAdminModelsIndexRoute: typeof AdminAdminModelsIndexRoute
   AdminAdminProfileIndexRoute: typeof AdminAdminProfileIndexRoute
@@ -507,7 +668,14 @@ interface AdminAdminRouteChildren {
 }
 
 const AdminAdminRouteChildren: AdminAdminRouteChildren = {
+  AdminAdminAgentAlertsRoute: AdminAdminAgentAlertsRoute,
+  AdminAdminAgentRecipesRoute: AdminAdminAgentRecipesRoute,
+  AdminAdminAgentReportRoute: AdminAdminAgentReportRoute,
+  AdminAdminAgentReportsRoute: AdminAdminAgentReportsRoute,
+  AdminAdminRecipesCatalogueRoute: AdminAdminRecipesCatalogueRoute,
   AdminAdminUsersCreateRoute: AdminAdminUsersCreateRoute,
+  AdminAdminAgentIndexRoute: AdminAdminAgentIndexRoute,
+  AdminAdminAlertsIndexRoute: AdminAdminAlertsIndexRoute,
   AdminAdminDashboardIndexRoute: AdminAdminDashboardIndexRoute,
   AdminAdminModelsIndexRoute: AdminAdminModelsIndexRoute,
   AdminAdminProfileIndexRoute: AdminAdminProfileIndexRoute,
@@ -527,6 +695,7 @@ const AdminAdminRouteWithChildren = AdminAdminRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminAdminRoute: AdminAdminRouteWithChildren,
+  AuthAgentSignupRoute: AuthAgentSignupRoute,
   AuthForgotPasswordRoute: AuthForgotPasswordRoute,
   AuthRegisterRoute: AuthRegisterRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,

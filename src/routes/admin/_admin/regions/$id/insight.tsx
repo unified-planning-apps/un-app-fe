@@ -1,102 +1,63 @@
-import NavLinkComponent from '#/components/NavLinkComponent';
-import { createFileRoute, Outlet, Link } from '@tanstack/react-router'
-import { ChevronLeft, Rows3, Sparkles, Users, MapPin, FlaskConical, History } from 'lucide-react';
-import { getRegionMeta } from '#/lib/regions';
-import { useAuthStore } from '#/stores/auth-store';
+import { createFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { ChevronRight, History, Rows3, Salad, Sparkles, Users } from 'lucide-react'
+import { getRegionMeta } from '#/lib/regions'
+import { useAuthStore } from '#/stores/auth-store'
+import { useRegionStatus } from '#/hooks/use-fieldops'
+import { RegionHero } from '#/components/fieldops/region'
 
 export const Route = createFileRoute('/admin/_admin/regions/$id/insight')({
   component: InsightLayout,
 })
 
 function InsightLayout() {
-  const role = useAuthStore((s) => s.user?.role ?? 'viewer');
-  const regionId = Route.useParams().id;
-  const region = getRegionMeta(regionId);
-  const displayName = region?.name ?? regionId;
+  const role = useAuthStore((s) => s.user?.role ?? 'viewer')
+  const regionId = Route.useParams().id
+  const region = getRegionMeta(regionId)
+  const displayName = region?.name ?? regionId
+  const status = useRegionStatus(regionId)
+  const pathname = useRouterState({ select: (st) => st.location.pathname })
+
+  const tabs = [
+    { to: `/admin/regions/${regionId}/insight/ai`, label: 'Prediction Result', icon: <Sparkles size={15} />, roles: null },
+    { to: `/admin/regions/${regionId}/insight/history`, label: 'Climate History', icon: <History size={15} />, roles: null },
+    { to: `/admin/regions/${regionId}/insight/recipes`, label: 'Recipes', icon: <Salad size={15} />, roles: null },
+    { to: `/admin/regions/${regionId}/insight/reports`, label: 'Field Reports', icon: <Rows3 size={15} />, roles: null },
+    { to: `/admin/regions/${regionId}/insight/agents`, label: 'Agents', icon: <Users size={15} />, roles: ['regional', 'national', 'admin'] },
+  ].filter(({ roles }) => roles === null || roles.includes(role))
 
   return (
-    <div className="space-y-0">
-      {/* Breadcrumb */}
-      <div className='flex flex-row items-center gap-2 pb-4'>
-        <Link
-          to='/admin/regions'
-          className='flex items-center gap-1.5 text-sm font-medium transition-colors'
-          style={{ color: 'var(--texte-gray)' }}
-        >
-          <ChevronLeft size={16} />
-          Back
-        </Link>
-        <span style={{ color: 'var(--stroke-gray)' }}>|</span>
-        <div className="flex items-center gap-1.5 text-sm" style={{ color: 'var(--texte-gray)' }}>
-          <MapPin size={14} />
-          <span className="font-medium" style={{ color: 'var(--texte-extra-black)' }}>{displayName}</span>
-          <span>· Insights</span>
-        </div>
-      </div>
+    <div>
+      <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm" style={{ color: 'var(--hs-text-3)' }}>
+        <Link to="/admin/regions" className="font-medium hover:underline">Regions</Link>
+        <ChevronRight size={14} aria-hidden="true" />
+        <span className="font-semibold" style={{ color: 'var(--hs-text)' }}>{displayName}</span>
+      </nav>
 
-      {/* Hero banner — brand gradient, key region facts at a glance */}
-      <div
-        className="rounded-2xl p-6 flex items-center justify-between overflow-hidden relative mb-4"
-        style={{ background: 'linear-gradient(135deg, #023047 0%, #206ebb 100%)' }}
-      >
-        <div
-          className="absolute inset-0 opacity-[0.07] pointer-events-none"
-          style={{ backgroundImage: 'radial-gradient(circle at 85% 30%, white 0%, transparent 55%)' }}
-          aria-hidden="true"
+      <div className="mb-5">
+        <RegionHero
+          name={displayName}
+          capital={region?.chef_lieu}
+          malaria={status.data?.malaria?.level}
+          nutrition={status.data?.nutrition?.level}
+          facts={region ? [
+            { label: 'Population', value: `${(region.population_2023 / 1_000_000).toFixed(2)} M` },
+            { label: 'Area', value: `${region.area_km2.toLocaleString('en-GB')} km²` },
+            { label: 'Districts', value: String(region.districts_count) },
+            { label: 'Health facilities', value: String(region.health_facilities) },
+          ] : []}
         />
-        <div className="relative z-10">
-          <h1 className="text-2xl font-bold tracking-tight mb-1" style={{ color: "#ffffff" }}>
-            Région {displayName}
-          </h1>
-          <p className="text-sm" style={{ color: "rgba(255,255,255,0.75)" }}>
-            {region?.chef_lieu ? `Capital: ${region.chef_lieu}` : 'Detailed health and climate data analysis'}
-          </p>
-        </div>
-        <div className="relative z-10 hidden sm:flex items-center gap-5">
-          <div className="text-center">
-            <p className="text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>Area</p>
-            <p className="font-bold text-lg" style={{ color: "#ffffff" }}>
-              {region ? `${region.area_km2.toLocaleString('en-GB')} km²` : '—'}
-            </p>
-          </div>
-          <div className="w-px h-10 bg-white/30" />
-          <div className="text-center">
-            <p className="text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>Population</p>
-            <p className="font-bold text-lg" style={{ color: "#ffffff" }}>
-              {region ? `${(region.population_2023 / 1_000_000).toFixed(1)}M` : '—'}
-            </p>
-          </div>
-        </div>
       </div>
 
-      {/* Tab navigation */}
-      <div
-        className='flex flex-row items-center gap-1 border-b'
-        style={{ borderColor: 'var(--stroke-dark)' }}
-      >
-        {[
-          { to: `/admin/regions/${regionId}/insight/ai`, label: 'AI Analysis', icon: <Sparkles size={15} />, roles: null },
-          { to: `/admin/regions/${regionId}/insight/history`, label: 'Climate History', icon: <History size={15} />, roles: null },
-          { to: `/admin/regions/${regionId}/insight/scenario`, label: 'Scenarios', icon: <FlaskConical size={15} />, roles: ['regional', 'national', 'admin'] },
-          { to: `/admin/regions/${regionId}/insight/reports`, label: 'Field Reports', icon: <Rows3 size={15} />, roles: null },
-          { to: `/admin/regions/${regionId}/insight/agents`, label: 'Agents', icon: <Users size={15} />, roles: ['regional', 'national', 'admin'] },
-        ].filter(({ roles }) => roles === null || roles.includes(role))
-         .map(({ to, label, icon }) => (
-          <NavLinkComponent
-            key={to}
-            to={to}
-            displayName={label}
-            icon={icon}
-            exact
-            className='flex items-center gap-1.5 px-4 py-3 text-sm font-medium transition-colors rounded-t-lg'
-            activeClassName='font-semibold border-b-2 -mb-px'
-            style={{ color: 'var(--texte-gray)' }}
-          />
+      <nav className="hs-tabs mb-6" aria-label="Region sections">
+        {tabs.map(({ to, label, icon }) => (
+          <Link key={to} to={to} className="hs-tab" activeOptions={{ exact: true }}>
+            {icon}
+            {label}
+          </Link>
         ))}
-      </div>
+      </nav>
 
-      {/* Content */}
-      <div className="pt-2">
+      <div key={pathname} className="animate-in fade-in-0 duration-200">
         <Outlet />
       </div>
     </div>

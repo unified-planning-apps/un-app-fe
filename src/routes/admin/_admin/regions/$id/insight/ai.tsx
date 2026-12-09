@@ -1,260 +1,142 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Thermometer, Droplets, Wind, Leaf, AlertTriangle, TrendingUp, Activity, Sun, CloudRain, ChevronDown, Loader2 } from 'lucide-react'
-import WeatherDetail from '#/components/WeatherDetail'
-import { useCurrentWeather, useWeatherForecast } from '#/hooks/use-weather'
-import { useCombinedPrediction, useShapExplanation } from '#/hooks/use-predictions'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { AlertTriangle, Send, TrendingUp, Utensils } from 'lucide-react'
+import { useCurrentWeather } from '#/hooks/use-weather'
 import { useMalariaWeeklyTrend } from '#/hooks/use-malaria'
-import { getRegionName } from '#/lib/regions'
-import { SkeletonRows, SkeletonCards } from '#/components/ui-states'
+import { useForecast, useRecipes, useRegionStatus } from '#/hooks/use-fieldops'
+import { DispatchModal } from '#/components/fieldops/DispatchModal'
+import { SmsText } from '#/components/fieldops/SmsText'
+import { BarSeries } from '#/components/fieldops/charts'
+import { MalariaCard, NutritionCard, PredictionHistory } from '#/components/fieldops/prediction'
+import { CurrentConditions, ForecastStrip } from '#/components/fieldops/region'
+import { Button, EmptyState, LevelBadge, Loading, Notice, Panel, Pill, errorMessage, fmtDate, fmtDateTime, useIsAdmin } from '#/components/fieldops/ui'
+import { regionLabel } from '#/components/fieldops/regions'
+import type { Kind, Level } from '#/lib/api/fieldops'
 
-export const Route = createFileRoute('/admin/_admin/regions/$id/insight/ai')({
-  component: RouteComponent,
-})
+export const Route = createFileRoute('/admin/_admin/regions/$id/insight/ai')({ component: RegionAi })
 
-const PRIORITY_STYLE = { bg: '#fef2f2', text: '#ef4444', label: 'Prioritaire' }
-
-function MiniBarChart({ data }: { data: Array<{ label: string; value: number }> }) {
-  const max = Math.max(1, ...data.map((d) => d.value))
+function SectionTitle({ title, hint }: { title: string; hint?: string }) {
   return (
-    <div className="flex items-end gap-1.5 h-16">
-      {data.map((d, i) => (
-        <div key={d.label} className="flex flex-col items-center gap-1 flex-1">
-          <div
-            className="w-full rounded-t-sm transition-all"
-            style={{
-              height: `${(d.value / max) * 56}px`,
-              backgroundColor: i === data.length - 1 ? 'var(--primary2)' : 'var(--primary)',
-              opacity: i === data.length - 1 ? 1 : 0.4,
-            }}
-          />
-          <span className="text-xs" style={{ color: 'var(--texte-gray)' }}>{d.label}</span>
-        </div>
-      ))}
+    <div className="mb-4">
+      <h2 className="text-lg font-bold" style={{ color: 'var(--hs-text)' }}>{title}</h2>
+      {hint && <p className="mt-0.5 text-sm" style={{ color: 'var(--hs-text-3)' }}>{hint}</p>}
     </div>
   )
 }
 
-function ShapPanel({ regionId, modele }: { regionId: string; modele: 'paludisme' | 'nutrition' }) {
-  const [open, setOpen] = useState(false)
-  const shap = useShapExplanation(open ? regionId : undefined, modele)
-
-  return (
-    <div className="border-t pt-3 mt-3" style={{ borderColor: 'var(--stroke-dark)' }}>
-      <button
-        onClick={() => setOpen(!open)}
-        className="flex items-center justify-between w-full text-xs font-semibold"
-        style={{ color: 'var(--texte-extra-black)' }}
-      >
-        <span>SHAP detail — model {modele}</span>
-        <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="mt-2 space-y-2">
-          {shap.isLoading && (
-            <p className="text-xs flex items-center gap-1.5" style={{ color: 'var(--texte-gray)' }}>
-              <Loader2 size={12} className="animate-spin" /> Loading explainability…
-            </p>
-          )}
-          {shap.isError && (
-            <p className="text-xs" style={{ color: '#ef4444' }}>Explainability unavailable for this region.</p>
-          )}
-          {shap.data && (
-            <>
-              <p className="text-xs" style={{ color: 'var(--texte-gray)' }}>
-                Predicted value: <strong>{shap.data.valeur_predite.toFixed(3)}</strong> (base: {shap.data.valeur_base.toFixed(3)})
-              </p>
-              <div className="space-y-1.5">
-                {shap.data.features.map((f, i) => {
-                  const pct = Math.min(100, Math.abs(f.contribution_pct ?? 0))
-                  const positive = (f.shap_value ?? 0) >= 0
-                  return (
-                    <div key={i} className="flex items-center gap-2">
-                      <span className="text-xs w-32 truncate flex-shrink-0" style={{ color: 'var(--texte-gray)' }}>{f.nom ?? `Factor ${i + 1}`}</span>
-                      <div className="flex-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                        <div
-                          className="h-full rounded-full"
-                          style={{ width: `${pct}%`, backgroundColor: positive ? '#ef4444' : '#22c55e' }}
-                        />
-                      </div>
-                      <span className="text-xs w-10 text-right flex-shrink-0" style={{ color: 'var(--texte-gray)' }}>
-                        {f.contribution_pct?.toFixed(1) ?? '—'}%
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function RouteComponent() {
+function RegionAi() {
   const regionId = Route.useParams().id
-  const displayName = getRegionName(regionId)
+  const name = regionLabel(regionId)
+  const status = useRegionStatus(regionId)
+  const weather = useCurrentWeather(regionId)
+  const forecast = useForecast(regionId, 7)
+  const trend = useMalariaWeeklyTrend(regionId, 8)
+  const recipes = useRecipes({ region_id: regionId, limit: 3 })
+  const admin = useIsAdmin()
+  const [modal, setModal] = useState<{ kind: Kind; level: Level; alertId?: number | null } | null>(null)
 
-  const weather    = useCurrentWeather(regionId)
-  const forecast   = useWeatherForecast(regionId, 7)
-  const prediction = useCombinedPrediction(regionId)
-  const weeklyTrend = useMalariaWeeklyTrend(regionId, 8)
-
-  const chartData = (weeklyTrend.data?.data ?? []).slice(-7).map((d: any, i: number) => ({
-    label: `W${d.semaine_epidemio ?? i + 1}`,
-    value: d.cas_confirmes ?? 0,
-  }))
+  const s = status.data
+  const lastRun = s?.malaria?.created_at ?? s?.nutrition?.created_at
+  const weekly: Array<{ label: string; value: number }> = (trend.data?.data ?? []).slice(-8).map((d: any, i: number) => ({ label: `W${d.semaine_epidemio ?? i + 1}`, value: d.cas_confirmes ?? 0 }))
 
   return (
-    <div className="space-y-8 pb-10">
-      {/* Climate cards */}
-      <div>
-        <h2 className="text-sm font-semibold mb-3 flex items-center gap-2" style={{ color: 'var(--texte-extra-black)' }}>
-          <Sun className="w-4 h-4" style={{ color: 'var(--primary2)' }} />
-          Current climate conditions — {displayName}
-        </h2>
-        {weather.isLoading && <SkeletonCards count={4} height={96} />}
-        {weather.data && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
-            <WeatherDetail name="Temperature" description={weather.data.description} value={`${weather.data.temperature_c}°C`} icon={<Thermometer className="w-4 h-4" />} color="#ef4444" />
-            <WeatherDetail name="Humidity"    description="Relative"               value={`${weather.data.humidite_pct}%`}      icon={<Droplets className="w-4 h-4" />}    color="#0ea5e9" />
-            <WeatherDetail name="Rainfall"    description="Precipitation"          value={`${weather.data.precipitations_mm}mm`} icon={<CloudRain className="w-4 h-4" />}   color="#6366f1" />
-            <WeatherDetail name="Wind"        description="Average speed"          value={`${weather.data.vent_kmh} km/h`}       icon={<Wind className="w-4 h-4" />}        color="#8b5cf6" />
+    <div className="space-y-10 pb-10">
+      <section>
+        <SectionTitle
+          title="Prediction results"
+          hint={`Malaria is predicted for the current week and malnutrition 14 days ahead. Both are recomputed at every prediction run${lastRun ? `, the last one on ${fmtDateTime(lastRun)}` : ''}.`}
+        />
+        {status.isLoading && <Loading label="Loading the predictions" rows={4} />}
+        {status.isError && <Notice tone="danger">{errorMessage(status.error)}</Notice>}
+        {s && (
+          <div className="grid items-stretch gap-5 xl:grid-cols-2">
+            <MalariaCard snap={s.malaria} />
+            <NutritionCard snap={s.nutrition} />
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 7-day forecast */}
-      <div>
-        <h2 className="text-sm font-semibold mb-3 flex items-center gap-2" style={{ color: 'var(--texte-extra-black)' }}>
-          <CloudRain className="w-4 h-4" style={{ color: 'var(--primary2)' }} />
-          7-day forecast
-        </h2>
-        {forecast.isLoading && <SkeletonRows rows={1} height={92} />}
-        {forecast.data && (
-          <>
-            {(forecast.data.alerte_cyclone || forecast.data.alerte_secheresse || forecast.data.alerte_inondation) && (
-              <div className="rounded-xl p-3 flex items-center gap-2 mb-3" style={{ backgroundColor: '#fef2f2', border: '1px solid #fecaca' }}>
-                <AlertTriangle size={16} style={{ color: '#ef4444' }} />
-                <p className="text-xs" style={{ color: '#b91c1c' }}>
-                  {[
-                    forecast.data.alerte_cyclone    && 'Cyclone alert',
-                    forecast.data.alerte_secheresse && 'Drought alert',
-                    forecast.data.alerte_inondation && 'Flood alert',
-                  ].filter(Boolean).join(' · ')}
-                </p>
+      {s && <PredictionHistory malaria={s.history?.malaria ?? []} nutrition={s.history?.nutrition ?? []} />}
+
+      <section>
+        <SectionTitle title="Climate behind the results" hint="The weather of the region feeds both models. This is the situation today and in the coming days." />
+        <div className="space-y-5">
+          <CurrentConditions weather={weather.data} loading={weather.isLoading} error={weather.error} />
+          <Panel title="7-day forecast" description="Daily extremes, rainfall and chance of rain" actions={forecast.data && <span className="text-xs" style={{ color: 'var(--hs-text-3)' }}>Source: {forecast.data.source}</span>}>
+            {forecast.isLoading && <Loading label="Loading the forecast" rows={2} />}
+            {forecast.isError && <Notice tone="warning">Forecast unavailable: {errorMessage(forecast.error)}</Notice>}
+            {forecast.data && (
+              <div className="space-y-3">
+                {forecast.data.flags.length > 0 && (
+                  <Notice tone="danger">
+                    <AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
+                    {forecast.data.flags.map((f) => `${f.type.replace('_', ' ')} on ${fmtDate(f.date)}`).join(' | ')}
+                  </Notice>
+                )}
+                <ForecastStrip days={forecast.data.days} />
               </div>
             )}
-            <div className="grid grid-cols-3 sm:grid-cols-7 gap-2">
-              {(forecast.data.previsions ?? []).map((day) => (
-                <div key={day.date} className="rounded-xl border p-3 text-center" style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}>
-                  <p className="text-xs mb-1" style={{ color: 'var(--texte-gray)' }}>
-                    {new Date(day.date).toLocaleDateString('en-GB', { weekday: 'short' })}
-                  </p>
-                  <p className="text-sm font-bold" style={{ color: 'var(--texte-extra-black)' }}>{Math.round(day.temperature_max_c)}°</p>
-                  <p className="text-xs" style={{ color: 'var(--texte-gray)' }}>{Math.round(day.temperature_min_c)}°</p>
-                  <p className="text-xs mt-1 flex items-center justify-center gap-0.5" style={{ color: '#0ea5e9' }}>
-                    <Droplets size={10} /> {Math.round(day.precipitations_prob_pct)}%
-                  </p>
-                </div>
+          </Panel>
+        </div>
+      </section>
+
+      <Panel title="Confirmed malaria cases" icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />} description="Observed cases, from accepted field reports and imported data">
+        <div className="grid gap-6 md:grid-cols-[12rem_1fr]">
+          <div>
+            <p className="hs-kpi-value">{trend.data?.total_cas_periode ?? '-'}</p>
+            <p className="mt-2 text-xs" style={{ color: 'var(--hs-text-3)' }}>confirmed cases over the period</p>
+          </div>
+          {weekly.length > 0 ? (
+            <BarSeries ariaLabel="Confirmed malaria cases per week" labels={weekly.map((w) => w.label)} values={weekly.map((w) => w.value)} height={150} />
+          ) : <p className="self-center text-sm" style={{ color: 'var(--hs-text-3)' }}>No weekly case data yet. Accepted field reports feed this chart.</p>}
+        </div>
+      </Panel>
+
+      <Panel title="Alerts and SMS to field agents" icon={<Send className="h-4 w-4" aria-hidden="true" />}
+        actions={admin ? <Button variant="secondary" onClick={() => setModal({ kind: 'malaria', level: (s?.malaria?.level ?? 'ORANGE') as Level })}>Compose a manual alert</Button> : undefined}>
+        {!admin && <div className="mb-3"><Notice tone="info">Only administrators can send SMS alerts.</Notice></div>}
+        {s && s.alerts.length === 0 && <EmptyState title="No open alert for this region" hint="An alert is created automatically when the malaria or nutrition level becomes high or very high." />}
+        <ul className="hs-divide">
+          {s?.alerts.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
+              <div><p className="font-semibold" style={{ color: 'var(--hs-text)' }}>{a.headline}</p><p className="text-xs" style={{ color: 'var(--hs-text-3)' }}>Updated {fmtDateTime(a.updated_at)}</p></div>
+              <div className="flex items-center gap-2">
+                <LevelBadge level={a.level} />
+                <Pill tone={a.status === 'dispatched' ? 'success' : 'warning'}>{a.status === 'dispatched' ? 'Sent' : 'To send'}</Pill>
+                {admin && <Button size="sm" onClick={() => setModal({ kind: a.kind, level: a.level, alertId: a.id })}>Prepare SMS</Button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        {s && s.recent_dispatches.length > 0 && (
+          <div className="mt-5">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--hs-text-3)' }}>Latest messages sent</p>
+            <ul className="space-y-2">
+              {s.recent_dispatches.map((d) => (
+                <li key={d.id} className="hs-inset p-3 text-xs" style={{ color: 'var(--hs-text-3)' }}>
+                  <p className="mb-1">{fmtDateTime(d.created_at)} - {d.delivered}/{d.recipients} delivered - by {d.sent_by ?? 'system'}</p>
+                  <p style={{ color: 'var(--hs-text)' }}><SmsText message={d.message} /></p>
+                </li>
               ))}
-            </div>
-          </>
+            </ul>
+          </div>
         )}
-      </div>
+      </Panel>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Combined risk */}
-        <div className="lg:col-span-2 rounded-2xl border overflow-hidden" style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}>
-          <div className="flex items-center gap-2 p-5 border-b" style={{ borderColor: 'var(--stroke-dark)' }}>
-            <Activity className="w-5 h-5" style={{ color: 'var(--primary)' }} />
-            <h2 className="font-semibold text-base" style={{ color: 'var(--texte-extra-black)' }}>Health risks — Combined ML prediction</h2>
-          </div>
-          <div className="p-5 space-y-4">
-            {prediction.isLoading && <SkeletonRows rows={3} height={22} />}
-            {prediction.data && (
-              <>
-                {[
-                  { label: 'Malaria',    risk: prediction.data.score_paludisme, color: '#ef4444', modele: 'paludisme'  as const },
-                  { label: 'Nutrition',  risk: prediction.data.score_nutrition, color: '#eab308', modele: 'nutrition'  as const },
-                ].map((item) => (
-                  <div key={item.label}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-sm font-medium" style={{ color: 'var(--texte-extra-black)' }}>{item.label}</span>
-                      <span className="text-sm font-bold" style={{ color: item.color }}>{Math.round(item.risk * 100)}%</span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-gray-100 overflow-hidden">
-                      <div className="h-full rounded-full transition-all" style={{ width: `${item.risk * 100}%`, backgroundColor: item.color }} />
-                    </div>
-                    <ShapPanel regionId={regionId} modele={item.modele} />
-                  </div>
-                ))}
-                <div className="pt-2">
-                  <p className="text-xs font-semibold mb-2" style={{ color: 'var(--texte-extra-black)' }}>Priority recommendations</p>
-                  <ul className="space-y-1.5">
-                    {(prediction.data.recommandations_prioritaires ?? []).map((rec, i) => (
-                      <li key={i} className="text-xs flex items-start gap-1.5" style={{ color: 'var(--texte-gray)' }}>
-                        <span className="mt-0.5">•</span> {rec}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+      <Panel title="Recipes" icon={<Utensils className="h-4 w-4" aria-hidden="true" />}
+        actions={<Link to={`/admin/regions/${regionId}/insight/recipes`} className="text-sm font-semibold" style={{ color: 'var(--hs-accent)' }}>Open all recipes</Link>}>
+        {recipes.data?.items.length === 0 && <EmptyState title="No recipe generated for this region yet" hint="Open the Recipes tab to generate the first ones." />}
+        <ul className="hs-divide">
+          {recipes.data?.items.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <div><p className="text-sm font-semibold" style={{ color: 'var(--hs-text)' }}>{r.name}</p><p className="text-xs" style={{ color: 'var(--hs-text-3)' }}>{fmtDate(r.created_at)}</p></div>
+              {r.sent_count > 0 ? <Pill tone="success">Sent to {r.sent_count} agent{r.sent_count > 1 ? 's' : ''}</Pill> : <Pill tone="neutral">Not sent</Pill>}
+            </li>
+          ))}
+        </ul>
+      </Panel>
 
-        {/* Weekly trend */}
-        <div className="rounded-2xl border overflow-hidden" style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}>
-          <div className="flex items-center gap-2 p-5 border-b" style={{ borderColor: 'var(--stroke-dark)' }}>
-            <TrendingUp className="w-5 h-5" style={{ color: 'var(--primary)' }} />
-            <h2 className="font-semibold text-base" style={{ color: 'var(--texte-extra-black)' }}>Malaria cases — trend</h2>
-          </div>
-          <div className="p-5">
-            <div className="mb-4">
-              <p className="text-3xl font-bold" style={{ color: 'var(--texte-extra-black)' }}>{weeklyTrend.data?.total_cas_periode ?? '—'}</p>
-              <p className="text-xs" style={{ color: 'var(--texte-gray)' }}>confirmed cases over the period</p>
-            </div>
-            {chartData.length > 0 && <MiniBarChart data={chartData} />}
-          </div>
-          {prediction.data && prediction.data.niveau_alerte_global !== 'vert' && (
-            <div className="px-5 pb-5">
-              <div className="rounded-xl p-3 flex items-start gap-2" style={{ backgroundColor: '#fef2f215', border: '1px solid #fef2f2' }}>
-                <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: prediction.data.couleur_carte }} />
-                <p className="text-xs" style={{ color: 'var(--texte-gray)' }}>
-                  Overall alert level: <strong>{prediction.data.niveau_alerte_global}</strong>. Intervention recommended.
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Risk factors detail */}
-      {prediction.data && (
-        <div className="rounded-2xl border overflow-hidden" style={{ backgroundColor: 'var(--background-white-color)', borderColor: 'var(--stroke-dark)' }}>
-          <div className="flex items-center gap-2 p-5 border-b" style={{ borderColor: 'var(--stroke-dark)' }}>
-            <Leaf className="w-5 h-5 text-green-500" />
-            <h2 className="font-semibold text-base" style={{ color: 'var(--texte-extra-black)' }}>Main risk factors</h2>
-          </div>
-          <div className="divide-y" style={{ borderColor: 'var(--stroke-dark)' }}>
-            {(prediction.data.top_facteurs_risque ?? []).length === 0 && (
-              <p className="p-4 text-xs" style={{ color: 'var(--texte-gray)' }}>No detailed factors available.</p>
-            )}
-            {(prediction.data.top_facteurs_risque ?? []).map((f, i) => (
-              <div key={i} className="p-5 flex items-start gap-3">
-                <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ backgroundColor: PRIORITY_STYLE.bg, color: PRIORITY_STYLE.text }}>
-                  {f.modele ?? 'factor'}
-                </span>
-                <p className="text-xs" style={{ color: 'var(--texte-gray)' }}>
-                  {f.nom ?? 'Factor'} — contribution {f.contribution_pct?.toFixed(1) ?? '—'}%
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {modal && <DispatchModal regionId={regionId} regionName={name} initial={modal} onClose={() => setModal(null)} />}
     </div>
   )
 }
